@@ -14,32 +14,34 @@ La app móvil que acompaña al proyecto es una interfaz web para conectarse al N
 
 ## Requisitos
 
-- Windows y Node.js 20 o posterior.
-- Ollama instalado y un modelo disponible. El perfil recomendado usa `qwen3:4b`; también hay perfiles de menor y mayor consumo. Puedes descargar el modelo desde la configuración inicial o desde **Ajustes**.
+- Windows 10/11 de 64 bits, Node.js 20 o posterior y Git para la instalación desde el código fuente.
+- Ollama y un modelo disponible. Nova intenta iniciar Ollama al abrirse y puede descargar modelos desde **Ajustes → IA**. `qwen2.5:1.5b` es el modelo inicial ligero; puedes elegir otros perfiles.
 - Python 3.10 o posterior y los paquetes de `requirements.txt` si quieres usar las funciones de voz.
 - En Windows, Visual Studio Build Tools con herramientas de C++ puede ser necesario para compilar dependencias nativas durante la instalación. En Linux se requieren, entre otras, `build-essential`, `python3-dev`, `libportaudio2` y `libsndfile1`; varias funciones de integración descritas aquí son específicas de Windows y no se han verificado en Linux.
 
 ## Instalación y primer inicio
 
-Desde la carpeta del proyecto, abre PowerShell:
+Para preparar un PC Windows limpio desde la carpeta del proyecto, ejecuta en PowerShell:
 
 ```powershell
-npm install
-Copy-Item .env.example .env
+Set-ExecutionPolicy -Scope Process Bypass
+.\setup.ps1
 ```
 
-Instala Ollama y déjalo ejecutándose. Si quieres que Nova escuche y hable, instala las dependencias de voz en un entorno virtual y ejecuta la aplicación desde esa misma sesión:
+El script instala Node.js, Git y Ollama mediante winget cuando faltan, instala las dependencias, descarga `qwen2.5:1.5b` solo si Ollama no tiene modelos, genera el instalador NSIS y lo abre. El instalador crea accesos directos en el escritorio y el menú Inicio. También puedes generar el instalador manualmente con `npm install` y `npm run dist`; el archivo `.exe` queda en `release`.
+
+Para desarrollo, crea `.env` desde `.env.example` y ejecuta `npm run dev`. La instalación de npm recompila `better-sqlite3` para la versión interna de Electron. Si quieres que Nova escuche y hable, instala las dependencias de voz en un entorno virtual:
 
 ```powershell
+Copy-Item .env.example .env
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-npm run dev
 ```
 
-Si no necesitas voz, puedes omitir la creación del entorno virtual y la instalación de `requirements.txt`. En ese caso, inicia Nova con `npm run dev`. Para compilar y abrir la aplicación empaquetada localmente, usa `npm run build` y después `npm run electron`.
+Si no necesitas voz, puedes omitir la creación del entorno virtual y la instalación de `requirements.txt`.
 
-En el primer inicio, completa **Configuración inicial**. Si Ollama no está instalado o iniciado, configura ese servicio y vuelve a Nova; podrás descargar el modelo elegido desde el asistente o desde **Ajustes → IA**. Los controles para la voz están en **Ajustes → VOZ**.
+En el primer inicio, completa **Configuración inicial**. Si el modelo configurado no está instalado, Nova usa temporalmente el primer modelo compatible que encuentre; **Ajustes → IA** muestra el modelo efectivo y permite descargar o cambiar modelos sin reiniciar. Los controles para la voz están en **Ajustes → VOZ**.
 
 ## Configuración opcional
 
@@ -54,7 +56,7 @@ No publiques `.env`, claves ni archivos personales. La memoria y las preferencia
 
 ## Ayuda y límites
 
-- Si el chat no responde, comprueba que Ollama está ejecutándose y que el modelo seleccionado aparece instalado en **Ajustes → IA**.
+- Si el chat no responde, comprueba el estado del modelo efectivo en **Ajustes → IA** y descarga un modelo si no hay ninguno instalado.
 - Si falla la voz, comprueba la instalación de `requirements.txt`, el micrófono seleccionado y las opciones de **Ajustes → VOZ**.
 - Si el teléfono no conecta, deja Nova abierta, revisa el estado del panel **MÓVIL** y la conexión Tailscale. El micrófono del navegador requiere HTTPS.
 - La disponibilidad de algunas integraciones depende de Windows y de servicios externos configurados por cada usuario. Esta guía describe el proyecto y sus controles, pero no certifica esos servicios en cada equipo.

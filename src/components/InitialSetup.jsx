@@ -2,11 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { nv, onNv } from '../utils/nova.js';
 
 const PROFILES = {
-  lite: { title: 'Nova Lite', model: 'qwen2.5:3b', perf: 'ahorro', detail: 'Para equipos modestos. Menor uso de memoria; las respuestas pueden tardar algo más.' },
-  standard: { title: 'Nova', model: 'qwen3:4b', perf: 'auto', detail: 'Equilibrio recomendado para la mayoría de PCs.' },
+  lite: { title: 'Nova Lite', model: 'qwen2.5:1.5b', perf: 'ahorro', detail: 'Para equipos modestos. Menor uso de memoria; las respuestas pueden tardar algo más.' },
+  standard: { title: 'Nova', model: 'qwen2.5:3b', perf: 'auto', detail: 'Equilibrio recomendado para la mayoría de PCs.' },
   premium: { title: 'Nova Premium', model: 'qwen3:8b', perf: 'normal', detail: 'Modelo más capaz; requiere más memoria y espacio de descarga.' },
 };
-const profileForModel = (m) => m?.startsWith('qwen3:8b') ? 'premium' : m?.startsWith('qwen3:4b') ? 'standard' : m?.startsWith('qwen2.5:3b') ? 'lite' : '';
+const profileForModel = (m) => m?.startsWith('qwen3:8b') ? 'premium' : (m?.startsWith('qwen3:4b') || m?.startsWith('qwen2.5:3b')) ? 'standard' : m?.startsWith('qwen2.5:1.5b') ? 'lite' : '';
 export default function InitialSetup({ onDone }) {
   const [step, setStep] = useState(0); const [form, setForm] = useState({ profile: 'auto', model: PROFILES.standard.model, callMe: '', tone: 'equilibrada', length: 'normal', personaText: '', voiceOn: true, startInDesktop: false, libraryOn: true, ntfyTopic: '', ntfyAuto: false });
   const [hardware, setHardware] = useState(null); const [models, setModels] = useState([]); const [loading, setLoading] = useState(true); const [pull, setPull] = useState(null); const [error, setError] = useState(''); const [mobile, setMobile] = useState(null);
@@ -21,7 +21,7 @@ export default function InitialSetup({ onDone }) {
         if (!live) return;
         const existing = profileForModel(s.model); const desk = (() => { try { return JSON.parse(s['desk.prefs'] || '{}'); } catch { return {}; } })();
         const selectedProfile = existing || h.recommended || 'standard';
-        setForm((f) => ({ ...f, profile: existing || 'auto', model: s.model || PROFILES[selectedProfile].model, callMe: s.callMe || '', tone: s.tone || 'equilibrada', length: s.length || 'normal', personaText: s.personaText || '', voiceOn: s.voiceOn !== 'false', startInDesktop: !!desk.startInDesktop, libraryOn: s.libraryOn !== 'false', ntfyTopic: s.ntfyTopic || '', ntfyAuto: s.ntfyAuto === 'true' }));
+        setForm((f) => ({ ...f, profile: existing || 'auto', model: s.model || m?.effectiveModel || PROFILES[selectedProfile].model, callMe: s.callMe || '', tone: s.tone || 'equilibrada', length: s.length || 'normal', personaText: s.personaText || '', voiceOn: s.voiceOn !== 'false', startInDesktop: !!desk.startInDesktop, libraryOn: s.libraryOn !== 'false', ntfyTopic: s.ntfyTopic || '', ntfyAuto: s.ntfyAuto === 'true' }));
         setHardware(h && !h.error ? h : null); setModels(m?.models || []); setMobile(mob);
       }).catch((e) => { if (live) setError(e.message || 'No pude leer el estado del equipo.'); })
       .finally(() => { if (live) setLoading(false); });
@@ -54,7 +54,7 @@ export default function InitialSetup({ onDone }) {
           <button className={form.profile === 'premium' ? 'selected' : ''} onClick={() => setProfile('premium')}><b>Nova Premium</b><small>{PROFILES.premium.detail}<br />Modelo: {PROFILES.premium.model}</small></button>
           <button className={form.profile === 'auto' ? 'selected' : ''} onClick={() => setProfile('auto')}><b>Analizar mi PC</b><small>Recomendación: {PROFILES[recommended].title}. {hardware ? `${hardware.ramGB} GB RAM · ${hardware.cores} procesadores lógicos` : 'No se pudo medir; usaré Nova.'}<br />Puedes cambiar la recomendación cuando quieras.</small></button>
         </div>}
-        <div className="nova-setup-note">{models.length ? `Ollama detectado · ${modelInstalled ? 'modelo elegido instalado' : 'el modelo elegido aún no está instalado'}` : 'Si Ollama todavía no está instalado o iniciado, puedes configurarlo después en Ajustes.'}</div>
+        <div className="nova-setup-note">{models.length ? `Ollama detectado · ${modelInstalled ? `${form.model} instalado` : `${form.model} aún no está instalado`}` : 'Si Ollama todavía no está instalado o iniciado, puedes configurarlo después en Ajustes.'}</div>
         {!modelInstalled && <button className="nova-setup-secondary" onClick={download} disabled={loading || !!(pull && pull.status && !pull.done && !pull.error)}>{pull?.status && !pull.done ? `Descargando ${pull.pct != null ? pull.pct + '%' : ''} · ${pull.status}` : `Descargar ${form.model} ahora`}</button>}
       </>}
       {step === 1 && <>

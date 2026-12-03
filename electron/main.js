@@ -223,12 +223,17 @@ function voiceCall(cmd) {
 app.whenReady().then(() => {
   if (!gotLock) return;
   mem = require('./memoryService');
+  providers.ollama.configure({
+    getSettings: () => mem.getSettings(),
+    onProgress: (progress) => { if (win && !win.isDestroyed()) win.webContents.send('nova:pull', progress); }
+  });
+  providers.ollama.ensureServer().catch((error) => console.warn('Ollama no disponible al iniciar Nova:', error.message));
   try { const s = mem.getSettings(); notify.configure({ topic: s.ntfyTopic ?? process.env.NTFY_TOPIC ?? '', server: s.ntfyServer ?? process.env.NTFY_SERVER ?? 'https://ntfy.sh', auto: s.ntfyAuto === undefined ? String(process.env.NTFY_AUTO).toLowerCase() !== 'false' : s.ntfyAuto === 'true' }); } catch {}
   let pre = { startHidden: false, cmd: null }; try { pre = require('./desktop').preflight({ mem, argv: process.argv }); } catch {}
   createWindow(pre.startHidden);
   try { mobileServer.start({ mem, providers, tools, pcControl, openApp, closeApp, mediaControl, takeScreenshot }); } catch (e) { console.error('Servidor movil:', e.message); }
   try { require('./integrations').register({ ipcMain, app, tools, confirm, execFile }); } catch (e) { console.error('integrations', e); } // nova-integrations
-  try { require('./novaIpc').register({ ipcMain, app, shell, getWin: () => win, mem, voiceCall, screen, BrowserWindow, dialog }); } catch (e) { console.error('novaIpc', e); }
+  try { require('./novaIpc').register({ ipcMain, app, shell, getWin: () => win, mem, voiceCall, screen, BrowserWindow, dialog, ollama: providers.ollama }); } catch (e) { console.error('novaIpc', e); }
   try { require('./desktop').init({ ipcMain, app, shell, getWin: () => win, mem, pcControl, execFile, BrowserWindow, dialog, mediaControl }); } catch (e) { console.error('desktop', e); } // update 19 + Windows widgets
   if (pre.cmd) setTimeout(() => { try { require('./desktop').handleCommand(pre.cmd); } catch {} }, 2200);
   voiceCall({ cmd: 'warmup' }).catch(() => {}); // precarga Whisper para que el primer uso no tarde

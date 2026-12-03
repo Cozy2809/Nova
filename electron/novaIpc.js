@@ -18,10 +18,9 @@ const CATALOG = [
   { id: 'es_ES-carlfm-x_low', label: 'Carlfm · España · masculina · ligera', dir: 'es/es_ES/carlfm/x_low' }
 ];
 
-function register({ ipcMain, app, shell, getWin, mem, voiceCall, screen, BrowserWindow, dialog }) {
+function register({ ipcMain, app, shell, getWin, mem, voiceCall, screen, BrowserWindow, dialog, ollama }) {
   const h = (name, fn) => ipcMain.handle('nova:' + name, async (_e, d) => { try { return await fn(d || {}); } catch (e) { return { error: e.message || String(e) }; } });
   const emit = (ch, data) => { try { getWin()?.webContents.send('nova:' + ch, data); } catch {} };
-  const base = () => String(mem.getSettings().ollamaUrl || process.env.OLLAMA_API_URL || 'http://localhost:11434').replace(/\/+$/, '');
 
   // Guía de perfil local: usa recursos instalados, no activa telemetría ni descarga modelos por sí sola.
   h('setup:hardware', () => {
@@ -65,21 +64,10 @@ function register({ ipcMain, app, shell, getWin, mem, voiceCall, screen, Browser
   });
 
   // --- Modelos de Ollama ---
-  h('ollama:models', async () => {
-    const r = await fetch(base() + '/api/tags', { signal: AbortSignal.timeout(5000) }).catch(() => null);
-    if (!r || !r.ok) return { error: 'No puedo hablar con Ollama (¿está abierto?)' };
-    return { models: ((await r.json()).models || []).map((m) => ({ name: m.name, gb: Math.round((m.size / 1e9) * 10) / 10 })) };
-  });
+  h('ollama:models', () => ollama.models());
   h('ollama:pull', async (d) => {
     const name = String(d.name || ''); if (!/^[a-zA-Z0-9._:/-]{2,60}$/.test(name)) return { error: 'Nombre de modelo no válido' };
-    const r = await fetch(base() + '/api/pull', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, stream: true }) }).catch(() => null);
-    if (!r || !r.ok) return { error: 'Ollama no respondió. ¿Está abierto?' };
-    let buf = '', last = '';
-    for await (const part of r.body) {
-      buf += Buffer.from(part).toString('utf8'); const lines = buf.split('\n'); buf = lines.pop();
-      for (const l of lines) { if (!l.trim()) continue; let m; try { m = JSON.parse(l); } catch { continue; } if (m.error) return { error: m.error }; last = m.status || last; emit('pull', { name, status: m.status, pct: m.total ? Math.round((m.completed / m.total) * 100) : null }); }
-    }
-    emit('pull', { name, done: true, status: last }); return { ok: true };
+    return ollama.pull(name);
   });
 
   // --- Diagnóstico: qué procesos gastan CPU y RAM ---
@@ -96,7 +84,9 @@ function register({ ipcMain, app, shell, getWin, mem, voiceCall, screen, Browser
   }));
 
   // --- Inicio con Windows y carpetas ---
-  const loginOpts = () => ({ path: path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), args: ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', path.join(ROOT, 'launch.ps1')] });
+  const loginOpts = () => app.isPackaged
+    ? { path: process.execPath, args: [] }
+    : { path: path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), args: ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', path.join(ROOT, 'launch.ps1')] };
   h('login:get', () => ({ on: !!app.getLoginItemSettings(loginOpts()).openAtLogin }));
   h('login:set', (d) => { app.setLoginItemSettings({ openAtLogin: !!d.on, ...loginOpts() }); return { on: !!d.on }; });
   h('path:open', async (d) => {
