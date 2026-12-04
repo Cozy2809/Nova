@@ -24,7 +24,13 @@ La app móvil que acompaña al proyecto es una interfaz web para conectarse al N
 ### Preparar el instalador en Windows
 
 1. **Descarga el código de Nova.** En [el repositorio de Nova en GitHub](https://github.com/Cozy2809/Nova), pulsa **Code → Download ZIP**. Cuando termine la descarga, haz clic derecho en el ZIP, elige **Extraer todo** y guarda la carpeta en un lugar fácil de encontrar, como `Descargas\Nova`.
-2. **Instala Node.js.** Node.js es el programa que ejecuta las herramientas necesarias para preparar Nova; no tienes que aprender a programar. Descarga la versión **LTS para Windows de 64 bits** desde [nodejs.org](https://nodejs.org/en/download) y ejecuta el instalador con las opciones predeterminadas. Al terminar, cierra las ventanas de PowerShell o Terminal que tengas abiertas y abre una nueva.
+2. **Instala Node.js.** Node.js es el programa que ejecuta las herramientas necesarias para preparar Nova; no tienes que aprender a programar. Abre PowerShell desde el menú **Inicio** de Windows y ejecuta:
+
+   ```powershell
+   winget install --id OpenJS.NodeJS.LTS --exact
+   ```
+
+   Si PowerShell dice que no reconoce `winget`, instala **App Installer** desde Microsoft Store y vuelve a abrir PowerShell. También puedes descargar la versión **LTS para Windows de 64 bits** directamente desde [nodejs.org](https://nodejs.org/en/download) y ejecutar el instalador con las opciones predeterminadas. Al terminar, cierra las ventanas de PowerShell o Terminal que tengas abiertas y abre una nueva.
 3. **Comprueba Node.js.** En la nueva ventana de PowerShell, escribe estos comandos, uno por uno, y pulsa Enter después de cada uno:
 
    ```powershell
@@ -32,15 +38,21 @@ La app móvil que acompaña al proyecto es una interfaz web para conectarse al N
    npm --version
    ```
 
-   Si ambos muestran una versión, están instalados. La versión de Node.js debe ser `v20` o superior; si es menor, instala la versión LTS actual. Si Windows dice que no reconoce `node` o `npm`, vuelve a instalar Node.js y asegúrate de abrir una ventana nueva de PowerShell.
-4. **Instala Ollama.** Ollama es el programa que ejecuta el modelo de inteligencia artificial en tu propio PC; Nova se comunica con él para responder en el chat. Descárgalo desde [ollama.com/download/windows](https://ollama.com/download/windows), ejecuta el instalador y acepta las opciones predeterminadas.
-5. **Comprueba Ollama.** En PowerShell, ejecuta:
+   Si ambos muestran una versión, están instalados. La versión de Node.js debe ser `v20` o superior; si es menor, instala la versión LTS actual. Si Windows dice que no reconoce `node` o `npm`, cierra y vuelve a abrir PowerShell. Si aún no funciona, instala Node.js desde el enlace oficial anterior.
+4. **Instala Ollama.** Ollama es el programa que ejecuta el modelo de inteligencia artificial en tu propio PC; Nova se comunica con él para responder en el chat. En PowerShell ejecuta:
+
+   ```powershell
+   winget install --id Ollama.Ollama --exact
+   ```
+
+   Si PowerShell dice que no reconoce `winget`, instala **App Installer** desde Microsoft Store o descarga Ollama desde [ollama.com/download/windows](https://ollama.com/download/windows) y ejecuta el instalador. Cuando termine, cierra y vuelve a abrir PowerShell.
+5. **Comprueba Ollama.** En la nueva ventana de PowerShell, ejecuta:
 
    ```powershell
    ollama --version
    ```
 
-   Debe aparecer un número de versión. Si Windows dice que no reconoce `ollama`, cierra y vuelve a abrir PowerShell. No es necesario descargar un modelo ahora: `setup.ps1` comprobará si ya hay uno y, si falta, descargará el modelo ligero inicial `qwen2.5:1.5b`.
+   Debe aparecer un número de versión. Si Windows dice que no reconoce `ollama`, vuelve a abrir PowerShell; si aún no funciona, instala Ollama desde el enlace oficial anterior. No es necesario descargar un modelo ahora: `setup.ps1` comprobará si ya hay uno y, si falta, descargará el modelo ligero inicial `qwen2.5:1.5b`.
 6. **Comprueba Git.** Git es una herramienta que el proceso de preparación puede necesitar para descargar componentes. Si está instalado, puedes verificarlo con `git --version`. Si no aparece un número de versión, instala [Git para Windows](https://git-scm.com/download/win) con las opciones predeterminadas y vuelve a abrir PowerShell.
 7. **Abre PowerShell en la carpeta de Nova.** En el Explorador de archivos, abre la carpeta extraída en el paso 1. Haz clic derecho en un espacio vacío y selecciona **Abrir en Terminal**. La ruta que muestra la ventana debe terminar en la carpeta que contiene `setup.ps1`. Los siguientes comandos se escriben en esa ventana, no en el navegador.
 8. **Prepara e instala Nova.** Ejecuta cada línea en PowerShell:
