@@ -24,47 +24,82 @@ La app móvil que acompaña al proyecto es una interfaz web para conectarse al N
 ### Preparar el instalador en Windows
 
 1. **Descarga el código de Nova.** En [el repositorio de Nova en GitHub](https://github.com/Cozy2809/Nova), pulsa **Code → Download ZIP**. Cuando termine la descarga, haz clic derecho en el ZIP, elige **Extraer todo** y guarda la carpeta en un lugar fácil de encontrar, como `Descargas\Nova`.
-2. **Instala Node.js.** Node.js es el programa que ejecuta las herramientas necesarias para preparar Nova; no tienes que aprender a programar. Abre PowerShell desde el menú **Inicio** de Windows y ejecuta:
+2. **Instala los programas necesarios.** Node.js ejecuta las herramientas que preparan Nova; Git ayuda a obtener componentes; Ollama ejecuta el modelo de inteligencia artificial en tu PC, al que Nova se conecta para responder en el chat.
+
+   **Opción sencilla: winget.** Abre PowerShell desde el menú **Inicio** de Windows y ejecuta estos comandos:
 
    ```powershell
    winget install --id OpenJS.NodeJS.LTS --exact
+   winget install --id Git.Git --exact
+   winget install --id Ollama.Ollama --exact
    ```
 
-   Si PowerShell dice que no reconoce `winget`, instala **App Installer** desde Microsoft Store y vuelve a abrir PowerShell. También puedes descargar la versión **LTS para Windows de 64 bits** directamente desde [nodejs.org](https://nodejs.org/en/download) y ejecutar el instalador con las opciones predeterminadas. Al terminar, cierra las ventanas de PowerShell o Terminal que tengas abiertas y abre una nueva.
-3. **Comprueba Node.js.** En la nueva ventana de PowerShell, escribe estos comandos, uno por uno, y pulsa Enter después de cada uno:
+   Si PowerShell dice que no reconoce `winget`, instala **App Installer** desde Microsoft Store y vuelve a abrir PowerShell. Si no puedes usar Microsoft Store, sigue la instalación manual de abajo.
+
+   **Instalación manual con PowerShell (sin winget).** Abre PowerShell desde el menú **Inicio** y ejecuta cada bloque por separado. Los archivos se descargan desde los sitios oficiales y se guardan en la carpeta temporal de Windows.
+
+   Para instalar la versión LTS actual de Node.js (Windows de 64 bits), consulta primero la lista oficial y descarga su instalador MSI:
+
+   ```powershell
+   try {
+     $nodeRelease = Invoke-RestMethod -Uri 'https://nodejs.org/dist/index.json' -TimeoutSec 30 -UseBasicParsing -ErrorAction Stop |
+       Where-Object { $_.lts -and $_.files -contains 'win-x64-msi' } |
+       Select-Object -First 1
+   } catch {
+     throw "No se pudo consultar la lista oficial de versiones de Node.js. Comprueba tu conexión a Internet e inténtalo de nuevo. Detalle: $($_.Exception.Message)"
+   }
+   if (-not $nodeRelease) {
+     throw 'La lista de Node.js no contiene una versión LTS con instalador MSI para Windows de 64 bits.'
+   }
+   $nodeVersion = $nodeRelease.version
+   $nodeMsi = Join-Path $env:TEMP "node-$nodeVersion-x64.msi"
+   $nodeUrl = "https://nodejs.org/dist/$nodeVersion/node-$nodeVersion-x64.msi"
+   Invoke-WebRequest -Uri $nodeUrl -OutFile $nodeMsi -TimeoutSec 300 -UseBasicParsing -ErrorAction Stop
+   Start-Process -FilePath 'msiexec.exe' -ArgumentList "/i `"$nodeMsi`"" -Verb RunAs -Wait
+   ```
+
+   Para Git, descarga el instalador de 64 bits del último lanzamiento oficial de Git for Windows:
+
+   ```powershell
+   $gitRelease = Invoke-RestMethod -Uri 'https://api.github.com/repos/git-for-windows/git/releases/latest' -TimeoutSec 30 -UseBasicParsing -ErrorAction Stop
+   $gitAsset = $gitRelease.assets | Where-Object { $_.name -match '^Git-[0-9][0-9A-Za-z._-]*-64-bit\.exe$' } | Select-Object -First 1
+   if (-not $gitAsset) { throw 'No se encontró el instalador de 64 bits en el último lanzamiento oficial de Git for Windows.' }
+   if ($gitAsset.browser_download_url -notlike 'https://github.com/git-for-windows/git/releases/download/*') {
+     throw 'La dirección del instalador de Git no pertenece al repositorio oficial; se canceló la descarga.'
+   }
+   $gitInstaller = Join-Path $env:TEMP 'Git-64-bit.exe'
+   Invoke-WebRequest -Uri $gitAsset.browser_download_url -OutFile $gitInstaller -TimeoutSec 300 -UseBasicParsing -ErrorAction Stop
+   Start-Process -FilePath $gitInstaller -Verb RunAs -Wait
+   ```
+
+   Para Ollama, descarga y ejecuta su instalador oficial:
+
+   ```powershell
+   $ollamaInstaller = Join-Path $env:TEMP 'OllamaSetup.exe'
+   Invoke-WebRequest -Uri 'https://ollama.com/download/OllamaSetup.exe' -OutFile $ollamaInstaller -TimeoutSec 300 -UseBasicParsing -ErrorAction Stop
+   Start-Process -FilePath $ollamaInstaller -Verb RunAs -Wait
+   ```
+
+   Windows puede mostrar una ventana de **Control de cuentas de usuario** para permitir la instalación. Comprueba que has descargado los instaladores de las direcciones oficiales anteriores y confirma el aviso. Sigue las opciones predeterminadas. Al terminar las instalaciones, cierra PowerShell y abre una ventana nueva para que Windows actualice las rutas de los programas.
+3. **Comprueba que se instalaron.** En la nueva ventana de PowerShell, ejecuta:
 
    ```powershell
    node --version
    npm --version
-   ```
-
-   Si ambos muestran una versión, están instalados. La versión de Node.js debe ser `v20` o superior; si es menor, instala la versión LTS actual. Si Windows dice que no reconoce `node` o `npm`, cierra y vuelve a abrir PowerShell. Si aún no funciona, instala Node.js desde el enlace oficial anterior.
-4. **Instala Ollama.** Ollama es el programa que ejecuta el modelo de inteligencia artificial en tu propio PC; Nova se comunica con él para responder en el chat. En PowerShell ejecuta:
-
-   ```powershell
-   winget install --id Ollama.Ollama --exact
-   ```
-
-   Si PowerShell dice que no reconoce `winget`, instala **App Installer** desde Microsoft Store o descarga Ollama desde [ollama.com/download/windows](https://ollama.com/download/windows) y ejecuta el instalador. Cuando termine, cierra y vuelve a abrir PowerShell.
-5. **Comprueba Ollama.** En la nueva ventana de PowerShell, ejecuta:
-
-   ```powershell
+   git --version
    ollama --version
    ```
 
-   Debe aparecer un número de versión. Si Windows dice que no reconoce `ollama`, vuelve a abrir PowerShell; si aún no funciona, instala Ollama desde el enlace oficial anterior. No es necesario descargar un modelo ahora: `setup.ps1` comprobará si ya hay uno y, si falta, descargará el modelo ligero inicial `qwen2.5:1.5b`.
-6. **Comprueba Git.** Git es una herramienta que el proceso de preparación puede necesitar para descargar componentes. Si está instalado, puedes verificarlo con `git --version`. Si no aparece un número de versión, instala [Git para Windows](https://git-scm.com/download/win) con las opciones predeterminadas y vuelve a abrir PowerShell.
-7. **Abre PowerShell en la carpeta de Nova.** En el Explorador de archivos, abre la carpeta extraída en el paso 1. Haz clic derecho en un espacio vacío y selecciona **Abrir en Terminal**. La ruta que muestra la ventana debe terminar en la carpeta que contiene `setup.ps1`. Los siguientes comandos se escriben en esa ventana, no en el navegador.
-8. **Prepara e instala Nova.** Ejecuta cada línea en PowerShell:
+   Cada comando debe mostrar una versión. Node.js debe ser la versión 20 o posterior. Si alguno no se reconoce, vuelve a abrir PowerShell; si sigue sin funcionar, repite la instalación de ese programa.
+4. **Abre PowerShell en la carpeta de Nova.** En el Explorador de archivos, abre la carpeta extraída en el paso 1. Haz clic derecho en un espacio vacío y selecciona **Abrir en Terminal**. La ruta que muestra la ventana debe terminar en la carpeta que contiene `setup.ps1`. Los siguientes comandos se escriben en esa ventana, no en el navegador.
+5. **Prepara e instala Nova.** Ejecuta cada línea en PowerShell:
 
    ```powershell
    Set-ExecutionPolicy -Scope Process Bypass
    .\setup.ps1
    ```
 
-   Si Windows tiene **winget** (la herramienta integrada para instalar programas automáticamente), el script puede instalar Node.js, Git u Ollama si todavía faltan. Si winget no está disponible, instala manualmente los requisitos siguiendo los pasos anteriores; también puedes obtener **App Installer** desde Microsoft Store para instalar winget. Luego cierra y vuelve a abrir PowerShell y ejecuta de nuevo `.\setup.ps1`.
-
-Después, el script instala las dependencias de Nova, descarga `qwen2.5:1.5b` solo si Ollama no tiene modelos, genera el instalador y lo abre. El instalador crea accesos directos en el escritorio y el menú Inicio. La descarga de las herramientas y del modelo puede tardar; mantén el PC conectado a Internet. Para instalar una versión ya preparada, usa el archivo `Nova Setup.exe` que te haya proporcionado quien distribuye Nova; no necesitas Node.js, Git ni el código fuente para usar esa versión. También puedes generar el instalador manualmente con `npm install` y `npm run dist`; el archivo `.exe` queda en `release`.
+   La primera orden solo permite ejecutar el script en esta ventana de PowerShell; no cambia la política de forma permanente. Si winget está disponible, `setup.ps1` puede instalar los programas que falten. El script instala las dependencias de Nova, descarga `qwen2.5:1.5b` solo si Ollama no tiene modelos, genera el instalador y lo abre. El instalador crea accesos directos en el escritorio y el menú Inicio. Las descargas pueden tardar; mantén el PC conectado a Internet. Para instalar una versión ya preparada, usa el archivo `Nova Setup.exe` que te haya proporcionado quien distribuye Nova; no necesitas Node.js, Git ni el código fuente para usar esa versión. También puedes generar el instalador manualmente con `npm install` y `npm run dist`; el archivo `.exe` queda en `release`.
 
 Para desarrollo, crea `.env` desde `.env.example` y ejecuta `npm run dev`. La instalación de npm recompila `better-sqlite3` para la versión interna de Electron. Si quieres que Nova escuche y hable, instala las dependencias de voz en un entorno virtual:
 
