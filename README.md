@@ -54,9 +54,34 @@ La app móvil que acompaña al proyecto es una interfaz web para conectarse al N
    $nodeVersion = $nodeRelease.version
    $nodeMsi = Join-Path $env:TEMP "node-$nodeVersion-x64.msi"
    $nodeUrl = "https://nodejs.org/dist/$nodeVersion/node-$nodeVersion-x64.msi"
-   Invoke-WebRequest -Uri $nodeUrl -OutFile $nodeMsi -TimeoutSec 300 -UseBasicParsing -ErrorAction Stop
+   Write-Host "URL oficial del instalador de Node.js: $nodeUrl"
+   try {
+     Invoke-WebRequest -Uri $nodeUrl -OutFile $nodeMsi -TimeoutSec 300 -UseBasicParsing -ErrorAction Stop
+   } catch {
+     throw "Falló la descarga de Node.js. No ejecutes msiexec. Prueba la URL mostrada en un navegador; si también devuelve HTTP 400, usa la página oficial https://nodejs.org/en/download y selecciona LTS para Windows x64 (MSI). Detalle: $($_.Exception.Message)"
+   }
+   if (-not (Test-Path -LiteralPath $nodeMsi -PathType Leaf)) {
+     throw "No se creó el instalador $nodeMsi. No ejecutes msiexec; descarga el MSI desde https://nodejs.org/en/download."
+   }
+   $nodeFile = Get-Item -LiteralPath $nodeMsi
+   if ($nodeFile.Length -eq 0) {
+     throw "El instalador descargado está vacío. No ejecutes msiexec; descarga el MSI desde https://nodejs.org/en/download."
+   }
+   $stream = [System.IO.File]::OpenRead($nodeMsi)
+   try {
+     $header = New-Object byte[] 8
+     $bytesRead = $stream.Read($header, 0, $header.Length)
+   } finally {
+     $stream.Dispose()
+   }
+   $msiSignature = [byte[]](0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1)
+   if ($bytesRead -ne 8 -or [BitConverter]::ToString($header) -ne [BitConverter]::ToString($msiSignature)) {
+     throw "El archivo descargado no parece un MSI válido o está incompleto. No ejecutes msiexec; descarga el MSI desde https://nodejs.org/en/download."
+   }
    Start-Process -FilePath 'msiexec.exe' -ArgumentList "/i `"$nodeMsi`"" -Verb RunAs -Wait
    ```
+
+   Si la descarga da error (por ejemplo, HTTP 400), el bloque se detiene y no inicia el instalador. Prueba primero la URL impresa en el navegador; si también falla, puede ser un problema temporal o de la red. Como alternativa, abre la página oficial [nodejs.org/en/download](https://nodejs.org/en/download), elige la versión **LTS para Windows x64 (MSI)**, espera a que la descarga finalice y abre ese archivo desde el Explorador de archivos. No ejecutes un archivo vacío, incompleto o descargado desde otro sitio.
 
    Para Git, descarga el instalador de 64 bits del último lanzamiento oficial de Git for Windows:
 
