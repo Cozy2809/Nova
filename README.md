@@ -14,21 +14,45 @@ La app móvil que acompaña al proyecto es una interfaz web para conectarse al N
 
 ## Requisitos
 
-- Windows 10/11 de 64 bits, Node.js 20 o posterior y Git para la instalación desde el código fuente.
+- Windows 10/11 de 64 bits. Para crear el instalador desde el código fuente se necesitan Node.js 20 o posterior, Git y Ollama. **Node.js** es el programa que permite ejecutar las herramientas con las que se prepara Nova; no hace falta aprender a programar para instalarlo. El instalador de Nova incluye la aplicación, pero Ollama y un modelo de IA se instalan por separado.
 - Ollama y un modelo disponible. Nova intenta iniciar Ollama al abrirse y puede descargar modelos desde **Ajustes → IA**. `qwen2.5:1.5b` es el modelo inicial ligero; puedes elegir otros perfiles.
 - Python 3.10 o posterior y los paquetes de `requirements.txt` si quieres usar las funciones de voz.
 - En Windows, Visual Studio Build Tools con herramientas de C++ puede ser necesario para compilar dependencias nativas durante la instalación. En Linux se requieren, entre otras, `build-essential`, `python3-dev`, `libportaudio2` y `libsndfile1`; varias funciones de integración descritas aquí son específicas de Windows y no se han verificado en Linux.
 
 ## Instalación y primer inicio
 
-Para preparar un PC Windows limpio desde la carpeta del proyecto, ejecuta en PowerShell:
+### Preparar el instalador en Windows
 
-```powershell
-Set-ExecutionPolicy -Scope Process Bypass
-.\setup.ps1
-```
+1. **Descarga el código de Nova.** En [el repositorio de Nova en GitHub](https://github.com/Cozy2809/Nova), pulsa **Code → Download ZIP**. Cuando termine la descarga, haz clic derecho en el ZIP, elige **Extraer todo** y guarda la carpeta en un lugar fácil de encontrar, como `Descargas\Nova`.
+2. **Instala Node.js.** Node.js es el programa que ejecuta las herramientas necesarias para preparar Nova; no tienes que aprender a programar. Descarga la versión **LTS para Windows de 64 bits** desde [nodejs.org](https://nodejs.org/en/download) y ejecuta el instalador con las opciones predeterminadas. Al terminar, cierra las ventanas de PowerShell o Terminal que tengas abiertas y abre una nueva.
+3. **Comprueba Node.js.** En la nueva ventana de PowerShell, escribe estos comandos, uno por uno, y pulsa Enter después de cada uno:
 
-El script instala Node.js, Git y Ollama mediante winget cuando faltan, instala las dependencias, descarga `qwen2.5:1.5b` solo si Ollama no tiene modelos, genera el instalador NSIS y lo abre. El instalador crea accesos directos en el escritorio y el menú Inicio. También puedes generar el instalador manualmente con `npm install` y `npm run dist`; el archivo `.exe` queda en `release`.
+   ```powershell
+   node --version
+   npm --version
+   ```
+
+   Si ambos muestran una versión, están instalados. La versión de Node.js debe ser `v20` o superior; si es menor, instala la versión LTS actual. Si Windows dice que no reconoce `node` o `npm`, vuelve a instalar Node.js y asegúrate de abrir una ventana nueva de PowerShell.
+4. **Instala Ollama.** Ollama es el programa que ejecuta el modelo de inteligencia artificial en tu propio PC; Nova se comunica con él para responder en el chat. Descárgalo desde [ollama.com/download/windows](https://ollama.com/download/windows), ejecuta el instalador y acepta las opciones predeterminadas.
+5. **Comprueba Ollama.** En PowerShell, ejecuta:
+
+   ```powershell
+   ollama --version
+   ```
+
+   Debe aparecer un número de versión. Si Windows dice que no reconoce `ollama`, cierra y vuelve a abrir PowerShell. No es necesario descargar un modelo ahora: `setup.ps1` comprobará si ya hay uno y, si falta, descargará el modelo ligero inicial `qwen2.5:1.5b`.
+6. **Comprueba Git.** Git es una herramienta que el proceso de preparación puede necesitar para descargar componentes. Si está instalado, puedes verificarlo con `git --version`. Si no aparece un número de versión, instala [Git para Windows](https://git-scm.com/download/win) con las opciones predeterminadas y vuelve a abrir PowerShell.
+7. **Abre PowerShell en la carpeta de Nova.** En el Explorador de archivos, abre la carpeta extraída en el paso 1. Haz clic derecho en un espacio vacío y selecciona **Abrir en Terminal**. La ruta que muestra la ventana debe terminar en la carpeta que contiene `setup.ps1`. Los siguientes comandos se escriben en esa ventana, no en el navegador.
+8. **Prepara e instala Nova.** Ejecuta cada línea en PowerShell:
+
+   ```powershell
+   Set-ExecutionPolicy -Scope Process Bypass
+   .\setup.ps1
+   ```
+
+   Si Windows tiene **winget** (la herramienta integrada para instalar programas automáticamente), el script puede instalar Node.js, Git u Ollama si todavía faltan. Si winget no está disponible, instala manualmente los requisitos siguiendo los pasos anteriores; también puedes obtener **App Installer** desde Microsoft Store para instalar winget. Luego cierra y vuelve a abrir PowerShell y ejecuta de nuevo `.\setup.ps1`.
+
+Después, el script instala las dependencias de Nova, descarga `qwen2.5:1.5b` solo si Ollama no tiene modelos, genera el instalador y lo abre. El instalador crea accesos directos en el escritorio y el menú Inicio. La descarga de las herramientas y del modelo puede tardar; mantén el PC conectado a Internet. Para instalar una versión ya preparada, usa el archivo `Nova Setup.exe` que te haya proporcionado quien distribuye Nova; no necesitas Node.js, Git ni el código fuente para usar esa versión. También puedes generar el instalador manualmente con `npm install` y `npm run dist`; el archivo `.exe` queda en `release`.
 
 Para desarrollo, crea `.env` desde `.env.example` y ejecuta `npm run dev`. La instalación de npm recompila `better-sqlite3` para la versión interna de Electron. Si quieres que Nova escuche y hable, instala las dependencias de voz en un entorno virtual:
 

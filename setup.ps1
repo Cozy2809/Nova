@@ -19,7 +19,15 @@ function Install-WingetPackage([string]$Command, [string]$PackageId) {
   Refresh-ToolPath
   if (Get-Command $Command -ErrorAction SilentlyContinue) { return }
   if (-not (Get-Command winget.exe -ErrorAction SilentlyContinue)) {
-    throw "No se encontró $Command ni winget. Instala App Installer desde Microsoft Store y vuelve a ejecutar setup.ps1."
+    throw @"
+No se encontró $Command ni winget (la herramienta de Windows para instalar programas automáticamente).
+Para continuar, instala App Installer desde Microsoft Store y vuelve a ejecutar setup.ps1.
+Si no puedes usar Microsoft Store, instala manualmente estos programas desde sus páginas oficiales:
+  Node.js LTS (Windows x64): https://nodejs.org/en/download
+  Git para Windows: https://git-scm.com/download/win
+  Ollama para Windows: https://ollama.com/download/windows
+Después de instalarlos, cierra y vuelve a abrir PowerShell antes de ejecutar setup.ps1 otra vez.
+"@
   }
   Write-Host "Instalando $PackageId mediante winget..." -ForegroundColor Cyan
   & winget.exe install --id $PackageId --exact --silent --accept-package-agreements --accept-source-agreements
@@ -89,6 +97,9 @@ try {
   $nodeVersion = [version]((& node.exe -p 'process.versions.node').Trim())
   if ($nodeVersion -lt [version]'20.0') {
     Write-Host "Node.js $nodeVersion es anterior a la versión 20; actualizando..." -ForegroundColor Yellow
+    if (-not (Get-Command winget.exe -ErrorAction SilentlyContinue)) {
+      throw "La versión instalada de Node.js ($nodeVersion) es demasiado antigua. Instala Node.js LTS 20 o posterior desde https://nodejs.org/en/download y vuelve a ejecutar setup.ps1."
+    }
     & winget.exe install --id OpenJS.NodeJS.LTS --exact --silent --accept-package-agreements --accept-source-agreements
     if ($LASTEXITCODE -ne 0) { throw "winget no pudo actualizar Node.js (código $LASTEXITCODE)." }
     Refresh-ToolPath
