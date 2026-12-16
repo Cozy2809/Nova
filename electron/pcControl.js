@@ -16,6 +16,12 @@ const READABLE = new Set(['.txt', '.md', '.csv', '.json', '.log', '.xml', '.html
 const session = new Set();
 let crocChild = null;
 const als = new AsyncLocalStorage(); // contexto de una orden remota (móvil): el permiso se pide en el móvil, no en el PC
+
+function flowAction(action, target = {}) {
+  const payload = { action, ...target, at: Date.now() };
+  for (const w of BrowserWindow.getAllWindows()) { try { if (!w.isDestroyed()) w.webContents.send('nova:flow-action', payload); } catch {} }
+}
+const folderPath = (key) => { try { return key ? app.getPath(key) || '' : ''; } catch { return ''; } };
 const STOP = new Set(['de', 'del', 'la', 'el', 'los', 'las', 'un', 'una', 'y', 'en', 'que', 'mi', 'mis']);
 
 function roots() {
@@ -27,9 +33,24 @@ function roots() {
 const inside = (p, base) => { const a = path.resolve(p).toLowerCase(), b = path.resolve(base).toLowerCase(); return a === b || a.startsWith(b + path.sep); };
 // Ruta válida solo si (ella y su destino real, por si hay enlaces) está dentro de las carpetas personales
 function safe(p) {
-  const rp = path.resolve(String(p || ''));
-  if (!roots().some((r) => inside(rp, r))) return null;
-  try { if (fs.existsSync(rp)) { const real = fs.realpathSync(rp); if (!roots().some((r) => inside(real, r))) return null; } } catch { return null; }
+  if (typeof p !== 'string' || !p.trim() || p.includes('\0')) return null;
+  const rp = path.resolve(p), allowedRoots = roots();
+  if (!allowedRoots.some((r) => inside(rp, r))) return null;
+  let ancestor = rp, real;
+  while (true) {
+    let exists = false;
+    try {
+      fs.lstatSync(ancestor);
+      exists = true;
+    } catch (e) {
+      if (e.code !== 'ENOENT' && e.code !== 'ENOTDIR') return null;
+    }
+    if (exists) { try { real = fs.realpathSync(ancestor); } catch { return null; } break; }
+    const parent = path.dirname(ancestor);
+    if (parent === ancestor) return null;
+    ancestor = parent;
+  }
+  if (!allowedRoots.some((r) => { let rr = r; try { rr = fs.realpathSync(r); } catch {} return inside(real, r) || inside(real, rr); })) return null;
   return rp;
 }
 function log(line) { try { fs.appendFileSync(path.join(app.getPath('userData'), 'pc-actions.log'), new Date().toISOString() + ' ' + line + '\n'); } catch {} }
@@ -109,19 +130,21 @@ async function run(action, a = {}) {
         child.on('close', (code) => { clearTimeout(timer); if (crocChild === child) crocChild = null; if (!settled) finish({ error: (err || buf).trim().slice(-700) || `Croc terminó antes de generar una clave (código ${code}).` }); });
       });
     }
-    case 'find': return { ok: true, result: findFiles(a.query, a.folder, a.kind) };
-    case 'reveal': { const p = safe(a.path); if (!p || !fs.existsSync(p)) return { error: 'Ruta no permitida o inexistente' }; shell.showItemInFolder(p); return { ok: true }; }
-    case 'open_folder': { const k = KNOWN[norm(a.name || '')]; if (!k) return { error: 'Carpeta desconocida' }; const e = await shell.openPath(app.getPath(k)); return e ? { error: e } : { ok: true }; }
+    case 'find': { const result = findFiles(a.query, a.folder, a.kind); const k = KNOWN[norm(a.folder || '')]; if (k) flowAction('find', { folder: k, path: folderPath(k) }); return { ok: true, result }; }
+    case 'reveal': { const p = safe(a.path); if (!p || !fs.existsSync(p)) return { error: 'Ruta no permitida o inexistente' }; flowAction('reveal', { path: p }); shell.showItemInFolder(p); return { ok: true }; }
+    case 'open_folder': { const k = KNOWN[norm(a.name || '')]; if (!k) return { error: 'Carpeta desconocida' }; const p = app.getPath(k); flowAction('open_folder', { folder: k, path: p }); const e = await shell.openPath(p); return e ? { error: e } : { ok: true }; }
     case 'open': {
       const p = safe(a.path); if (!p || !fs.existsSync(p)) return { error: 'Ruta no permitida o inexistente' };
       if (RISKY.has(path.extname(p).toLowerCase())) return { error: 'Por seguridad no abro programas ni scripts con esta función' };
       if (!(await ask('open', `Abrir «${path.basename(p)}»`, p))) return { denied: true };
+      flowAction('open', { path: p });
       const e = await shell.openPath(p); return e ? { error: e } : { ok: true };
     }
     case 'read': {
       const p = safe(a.path); if (!p || !fs.existsSync(p)) return { error: 'Ruta no permitida o inexistente' };
       if (!READABLE.has(path.extname(p).toLowerCase())) return { error: 'Solo leo archivos de texto (.txt, .md, .csv, .json, .log…)' };
       const st = fs.statSync(p); if (st.size > 150000) return { error: 'El archivo es demasiado grande (máximo 150 KB)' };
+      flowAction('read', { path: p });
       return { ok: true, name: path.basename(p), text: fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, '') };
     }
     case 'research': return research(a.topic); // solo lectura: busca y lee varias páginas públicas
@@ -149,12 +172,14 @@ async function run(action, a = {}) {
       const k = KNOWN[norm(a.where || 'escritorio')] || 'desktop', name = cleanName(a.name, 60); if (!name) return { error: 'Nombre de carpeta no válido' };
       const target = path.join(app.getPath(k), name); if (fs.existsSync(target)) return { error: 'Ya existe una carpeta con ese nombre' };
       if (!(await ask('mkdir', `Crear la carpeta «${name}»`, path.dirname(target)))) return { denied: true };
+      flowAction('mkdir', { path: target });
       fs.mkdirSync(target); return { ok: true, path: target };
     }
     case 'trash': {
       const p = safe(a.path); if (!p || !fs.existsSync(p)) return { error: 'Ruta no permitida o inexistente' };
       if (roots().some((r) => path.resolve(r).toLowerCase() === p.toLowerCase())) return { error: 'No muevo carpetas personales completas' };
       if (!(await ask('trash', `Mover a la Papelera «${path.basename(p)}»`, p + '\n\nSe podrá recuperar desde la Papelera de reciclaje.', { once: true }))) return { denied: true };
+      flowAction('trash', { path: p });
       await shell.trashItem(p); return { ok: true };
     }
     default: return { error: 'Acción no permitida' };

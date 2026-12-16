@@ -25,12 +25,15 @@ const port = () => parseInt(process.env.NOVA_MOBILE_PORT, 10) || 8787;
 const enabled = () => String(process.env.NOVA_MOBILE || 'on').toLowerCase() !== 'off';
 const pcAllowed = () => String(process.env.NOVA_MOBILE_PC || 'on').toLowerCase() !== 'off';
 
+function isTailscaleIp(host) {
+  const p = String(host || '').split('.').map(Number);
+  return p.length === 4 && p.every((n) => Number.isInteger(n) && n >= 0 && n <= 255) && p[0] === 100 && p[1] >= 64 && p[1] <= 127;
+}
 function tailscaleIPs() {
   const out = [];
   for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) {
     if (a.family !== 'IPv4' && a.family !== 4) continue;
-    const p = a.address.split('.').map(Number);
-    if (p[0] === 100 && p[1] >= 64 && p[1] <= 127) out.push(a.address);
+    if (isTailscaleIp(a.address)) out.push(a.address);
   }
   return [...new Set(out)];
 }
@@ -41,7 +44,7 @@ function getToken() {
   if (env.length >= 8) return (token = env);
   const s = deps.mem.getSettings();
   if (s.mobileToken && s.mobileToken.length >= 8) return (token = s.mobileToken);
-  token = crypto.randomBytes(8).toString('hex');
+  token = crypto.randomBytes(32).toString('hex');
   deps.mem.setSettings({ mobileToken: token });
   return token;
 }
@@ -122,16 +125,27 @@ async function api(req, res, url, ip) {
 
 function serveStatic(req, res, url) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Método no permitido' });
-  const p = decodeURIComponent(url.pathname);
+  let p;
+  try { p = decodeURIComponent(url.pathname); } catch { return send(res, 400, { error: 'Ruta no válida' }); }
+  if (p.includes('\0')) return send(res, 400, { error: 'Ruta no válida' });
   if (p === '/manifest.webmanifest') { res.writeHead(200, { 'Content-Type': 'application/manifest+json' }); return res.end(MANIFEST); }
   const file = p === '/icon.png' ? ICON : path.join(DIST, p === '/' ? 'mobile.html' : p);
   const rel = path.relative(DIST, file);
   if (file !== ICON && (rel.startsWith('..') || path.isAbsolute(rel))) return send(res, 403, { error: 'Prohibido' });
-  fs.readFile(file, (err, data) => {
-    if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end(p === '/' ? 'Falta compilar la app del móvil. Ejecuta: npm run build' : 'No encontrado'); }
-    const ext = path.extname(file).toLowerCase();
-    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' ? 'no-store' : 'public, max-age=3600', ...(ext === '.html' ? { 'Content-Security-Policy': CSP } : {}) });
-    res.end(data);
+  const base = file === ICON ? path.dirname(ICON) : DIST;
+  fs.realpath(base, (baseErr, realBase) => {
+    if (baseErr) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end(p === '/' ? 'Falta compilar la app del móvil. Ejecuta: npm run build' : 'No encontrado'); }
+    fs.realpath(file, (realErr, realFile) => {
+      const realRel = realErr ? '' : path.relative(realBase, realFile);
+      if (realErr) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end(p === '/' ? 'Falta compilar la app del móvil. Ejecuta: npm run build' : 'No encontrado'); }
+      if (realRel === '..' || realRel.startsWith('..' + path.sep) || path.isAbsolute(realRel)) return send(res, 403, { error: 'Prohibido' });
+      fs.readFile(realFile, (err, data) => {
+        if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end(p === '/' ? 'Falta compilar la app del móvil. Ejecuta: npm run build' : 'No encontrado'); }
+        const ext = path.extname(file).toLowerCase();
+        res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' ? 'no-store' : 'public, max-age=3600', ...(ext === '.html' ? { 'Content-Security-Policy': CSP } : {}) });
+        res.end(data);
+      });
+    });
   });
 }
 
@@ -143,12 +157,12 @@ function handler(req, res) {
 }
 
 function scan() {
-  const want = new Set(['127.0.0.1', ...tailscaleIPs(), ...String(process.env.NOVA_MOBILE_HOST || '').split(',').map((s) => s.trim()).filter(Boolean)]);
+  const want = new Set(['127.0.0.1', ...tailscaleIPs()]);
   for (const [h, s] of servers) if (!want.has(h)) { try { s.close(); } catch {} servers.delete(h); }
   for (const h of want) {
     if (servers.has(h)) continue;
     const s = http.createServer(handler);
-    s.requestTimeout = 0; s.headersTimeout = 20000; // las respuestas del modelo pueden tardar
+    s.requestTimeout = 30000; s.headersTimeout = 20000;
     s.on('error', (e) => { lastErr = e.code === 'EADDRINUSE' ? `El puerto ${port()} está ocupado (cambia NOVA_MOBILE_PORT en .env)` : e.message; servers.delete(h); });
     try { s.listen(port(), h, () => { lastErr = ''; }); servers.set(h, s); } catch (e) { lastErr = e.message; }
   }

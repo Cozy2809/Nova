@@ -1,5 +1,6 @@
 // Isla emergente Nova 18: mantiene el icono y anima suavemente el panel ampliado.
 const path = require('path');
+const { isTrustedFileUrl } = require('./trustedPage');
 let deps = null, isl = null, timer = null, transitionTimer = null;
 let expanded = false, transitioning = false, pinned = false, leaveAt = 0;
 let lastState = { st: 'idle' };
@@ -48,7 +49,10 @@ function start() {
   const { BrowserWindow, screen, ipcMain } = deps, wa = screen.getPrimaryDisplay().workArea;
   isl = new BrowserWindow({ width: W, height: H, x: Math.round(wa.x + wa.width / 2 - W / 2), y: wa.y + 4, frame: false, transparent: true, resizable: false, movable: false, minimizable: false, maximizable: false, skipTaskbar: true, alwaysOnTop: true, focusable: false, hasShadow: false, show: false,
     webPreferences: { preload: path.join(__dirname, 'islandPreload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false } });
-  isl.setAlwaysOnTop(true, 'screen-saver'); isl.loadFile(path.join(__dirname, 'island.html'));
+  const islandFile = path.join(__dirname, 'island.html');
+  isl.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  for (const event of ['will-navigate', 'will-redirect']) isl.webContents.on(event, (e, url) => { if (!isTrustedFileUrl(url, [islandFile])) e.preventDefault(); });
+  isl.setAlwaysOnTop(true, 'screen-saver'); isl.loadFile(islandFile);
   isl.once('ready-to-show', () => { isl?.showInactive(); isl?.webContents.send('island:state', lastState); });
   isl.on('closed', () => { isl = null; });
   deps.onClick = () => { if (expanded && pinned) collapse(); else { pinned = true; if (!expanded) expand(); } };

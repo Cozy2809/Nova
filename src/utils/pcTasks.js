@@ -10,7 +10,7 @@ const KIND = (w) => (/carpeta/i.test(w) ? 'folder' : 'file');
 
 export function parsePcIntent(s) {
   let m;
-  if ((m = s.match(new RegExp(`^abre\\s+(?:mi\\s+|mis\\s+|el\\s+|la\\s+)?(?:carpeta\\s+(?:de\\s+)?)?(${FOLDERS})$`, 'i')))) return { type: 'pc_folder', where: folderOf(m[1]) };
+  if ((m = s.match(new RegExp(`^(?:abre|abrir|[aá]breme|abreme|quiero abrir|puedes abrir|podr[ií]as abrir|me gustar[ií]a abrir)\\s+(?:mi\\s+|mis\\s+|el\\s+|la\\s+|los\\s+|las\\s+)?(?:carpeta\\s+(?:de\\s+)?)?(${FOLDERS})$`, 'i')))) return { type: 'pc_folder', where: folderOf(m[1]) };
   if ((m = s.match(/^(?:redacta(?:me)?|escribe(?:me)?|crea(?:me)?|genera(?:me)?|prepara(?:me)?|haz(?:me)?)\s+(.+?)\s+en\s+(?:un\s+|el\s+)?(?:archivo\s+(?:de\s+texto\s+)?|documento\s+(?:de\s+texto\s+)?)?(?:\.?txt|punto txt|bloc de notas|notepad|archivo de texto|documento de texto)(?:\s+y\s+(?:gu[aá]rdalo|guarda|d[eé]jalo)\b.*)?$/i))) return { type: 'pc_write', topic: clean(m[1]) };
   if ((m = s.match(new RegExp(`^crea(?:me)?\\s+(?:una\\s+)?carpeta\\s+(?:llamada\\s+|que se llame\\s+|con nombre\\s+)?(.+)$`, 'i')))) { const r = split(m[1], false); return { type: 'pc_mkdir', name: r.query, where: r.folder }; }
   if ((m = s.match(/^(?:borra|elimina|quita|manda a la papelera)\s+(?:el|la|mi)\s+(archivo|fichero|documento|carpeta)\s+(?:llamad[oa]\s+)?(.+)$/i))) { const r = split(m[2]); return { type: 'pc_trash', query: r.query, folder: r.folder, kind: KIND(m[1]) }; }

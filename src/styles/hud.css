@@ -108,3 +108,52 @@ html[data-perf=ahorro] .eqbars i { animation: none; }
 .nova-setup-card footer button { background:#087ca8; border-color:#56d9ff; font-weight:700; text-align:center; }
 .nova-setup-card footer button.secondary { background:#17223a; border-color:#344565; }
 @media (max-width:600px) { .nova-setup-card { padding:16px; } .nova-setup-grid { grid-template-columns:1fr; } .nova-setup-card h2 { font-size:20px; } }
+
+/* Modo minimalista y futurista de Nova */
+:root { --nova-cyan:#6fe3ff; --nova-blue:#2e7bff; --nova-violet:#c084fc; --nova-mint:#6dffb0; --nova-gold:#ffd36d; }
+html[data-ui=minimal] { --line: rgba(111,227,255,.3); --glass: rgba(10,20,42,.5); }
+html[data-ui=minimal] body { background:rgba(4,9,21,.72); }
+.nova-minimal { padding:20px clamp(24px,7vw,96px) 28px !important; gap:16px !important; border-radius:20px; }
+.nova-minimal .nova-bg { background:radial-gradient(58% 46% at 50% 26%,rgba(46,123,255,.26),transparent 72%), radial-gradient(40% 40% at 84% 82%,rgba(192,132,252,.18),transparent 72%), radial-gradient(38% 38% at 10% 88%,rgba(111,227,255,.14),transparent 72%), linear-gradient(180deg,rgba(4,9,21,.35),rgba(7,17,40,.55),rgba(4,9,21,.35)) !important; }
+.nova-minimal .nova-bg::before { content:""; position:absolute; inset:0; background-image:linear-gradient(rgba(111,227,255,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(111,227,255,.055) 1px,transparent 1px); background-size:54px 54px; -webkit-mask-image:radial-gradient(65% 60% at 50% 42%,#000,transparent 78%); mask-image:radial-gradient(65% 60% at 50% 42%,#000,transparent 78%); animation:nova-grid 26s linear infinite; }
+.nova-minimal .nova-bg::after { content:""; position:absolute; left:50%; top:38%; width:min(72vw,720px); aspect-ratio:1; transform:translate(-50%,-50%); border-radius:50%; background:conic-gradient(from 0deg,transparent 0 16%,rgba(111,227,255,.10) 24%,transparent 34% 60%,rgba(192,132,252,.12) 68%,transparent 78%); filter:blur(30px); animation:nova-orbit 36s linear infinite; }
+.nova-minimal .nova-head { position:relative; justify-content:center; min-height:48px; padding:8px 18px; border-radius:18px; border:1px solid rgba(111,227,255,.24); background:linear-gradient(180deg,rgba(14,30,60,.6),rgba(8,17,36,.34)); backdrop-filter:blur(16px) saturate(140%); -webkit-backdrop-filter:blur(16px) saturate(140%); box-shadow:0 12px 36px rgba(1,6,18,.4),inset 0 1px 0 rgba(255,255,255,.1); }
+.nova-minimal .nova-head::after { content:""; position:absolute; left:8%; right:8%; bottom:-1px; height:1px; background:linear-gradient(90deg,transparent,var(--nova-cyan),var(--nova-violet),transparent); opacity:.75; }
+.nova-minimal .nova-head > div:first-child { flex:1; }
+.nova-minimal .nova-head > .nodrag { flex:1; justify-content:flex-end; }
+.nova-minimal .nova-title { font-size:1.05rem; letter-spacing:.55em; text-shadow:0 0 18px rgba(111,227,255,.5); }
+.nova-minimal .nova-tag { display:none; }
+.nova-minimal .nova-logo { width:20px; height:20px; filter:drop-shadow(0 0 10px var(--nova-cyan)); }
+.nova-minimal .pill, .nova-minimal .btn { background:rgba(111,227,255,.07); border-color:rgba(111,227,255,.32); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); box-shadow:inset 0 1px 0 rgba(255,255,255,.08); }
+.nova-minimal .pill:hover, .nova-minimal .btn:hover:not(:disabled), .nova-minimal .pill:focus-visible, .nova-minimal .btn:focus-visible { background:rgba(111,227,255,.16); border-color:var(--nova-cyan); box-shadow:0 0 18px rgba(111,227,255,.35),inset 0 1px 0 rgba(255,255,255,.14); }
+.nova-minimal .pill-on { background:linear-gradient(180deg,rgba(111,227,255,.3),rgba(46,123,255,.18)); border-color:var(--nova-cyan); box-shadow:0 0 16px rgba(111,227,255,.3); }
+.nova-minimal .menu { background:rgba(8,17,36,.84); border-color:rgba(111,227,255,.32); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); box-shadow:0 18px 50px rgba(0,0,0,.55),0 0 24px rgba(111,227,255,.12); }
+.nova-minimal .menu button:hover { background:rgba(111,227,255,.13); color:var(--nova-cyan); }
+.nova-minimal .nova-main { grid-template-columns:minmax(0,1fr) !important; max-width:920px; width:100%; margin:0 auto; gap:0; }
+.nova-minimal .nova-main > section { max-width:780px; width:100%; margin:0 auto; }
+.nova-minimal .orb-stage { position:relative; padding:6px 0 10px; }
+.nova-minimal .orb-stage::before { content:""; position:absolute; left:50%; top:50%; width:320px; height:320px; transform:translate(-50%,-50%); border-radius:50%; background:radial-gradient(circle,rgba(111,227,255,.16),transparent 64%); box-shadow:0 0 0 1px rgba(111,227,255,.1),0 0 0 28px rgba(46,123,255,.035),0 0 0 56px rgba(192,132,252,.025); pointer-events:none; }
+.nova-minimal .orb-stage::after { content:""; position:absolute; left:50%; top:50%; width:250px; height:250px; transform:translate(-50%,-50%); border-radius:50%; border:1px solid rgba(111,227,255,.24); border-top-color:transparent; border-bottom-color:rgba(192,132,252,.38); animation:nova-spin 18s linear infinite; pointer-events:none; }
+.nova-minimal .orb-label { letter-spacing:.36em; text-shadow:0 0 16px var(--nova-cyan); }
+.nova-minimal .panel { border-radius:24px; padding:18px; border:1px solid rgba(111,227,255,.28); background:linear-gradient(160deg,rgba(16,32,62,.6),rgba(7,14,32,.44)); backdrop-filter:blur(22px) saturate(150%); -webkit-backdrop-filter:blur(22px) saturate(150%); box-shadow:0 24px 70px rgba(1,6,18,.55),0 0 34px rgba(46,123,255,.1),inset 0 1px 0 rgba(255,255,255,.12),inset 0 0 40px rgba(111,227,255,.035); }
+.nova-minimal .panel::before { content:""; position:absolute; inset:0; border-radius:inherit; padding:1px; background:linear-gradient(135deg,rgba(111,227,255,.55),transparent 38%,transparent 62%,rgba(192,132,252,.4)); -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude; pointer-events:none; }
+.nova-minimal .panel h3 { color:var(--nova-cyan); letter-spacing:.34em; }
+.nova-minimal .msg-nova { background:linear-gradient(140deg,rgba(46,123,255,.2),rgba(111,227,255,.07)); border-color:rgba(111,227,255,.28); box-shadow:0 6px 24px rgba(46,123,255,.08); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); }
+.nova-minimal .msg-user { background:linear-gradient(140deg,rgba(111,227,255,.19),rgba(192,132,252,.1)); border-color:rgba(192,132,252,.34); box-shadow:0 6px 24px rgba(192,132,252,.08); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); }
+.nova-minimal .msg-day { background:rgba(111,227,255,.09); border:1px solid rgba(111,227,255,.2); color:var(--nova-cyan); }
+.nova-minimal .msg-who { letter-spacing:.3em; }
+.nova-minimal .input { background:rgba(111,227,255,.07); border-color:rgba(111,227,255,.3); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
+.nova-minimal .input:focus { background:rgba(111,227,255,.11); box-shadow:0 0 0 1px rgba(111,227,255,.35),0 0 22px rgba(111,227,255,.2); }
+.nova-minimal .input::placeholder { color:rgba(214,232,255,.45); }
+.nova-minimal ::-webkit-scrollbar-thumb { background:rgba(111,227,255,.35); }
+.pill-icon { min-width:30px; padding:4px 9px; text-align:center; }
+.pill-compact { padding:4px 10px; }
+.nova-minimal .wbtn { width:30px; height:30px; border-color:rgba(111,227,255,.32); background:rgba(111,227,255,.07); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); }
+.nova-minimal .wbtn-x:hover { border-color:#ff5d7a; background:rgba(255,93,122,.2); }
+.nova-minimal .convo-overlay { background:radial-gradient(circle at 50% 40%,rgba(111,227,255,.22),rgba(4,9,21,.94) 62%),#040915; backdrop-filter:blur(8px); }
+@keyframes nova-grid { to { background-position:54px 54px,54px 54px; } }
+@keyframes nova-orbit { to { transform:translate(-50%,-50%) rotate(360deg); } }
+@keyframes nova-spin { to { transform:translate(-50%,-50%) rotate(-360deg); } }
+@media (prefers-reduced-motion: reduce) { .nova-minimal .nova-logo, .nova-minimal .nova-bg::before, .nova-minimal .nova-bg::after, .nova-minimal .orb-stage::after { animation:none; } }
+html[data-perf=ahorro][data-ui=minimal] .nova-minimal .orb-stage::after { animation:none; }
+html[data-perf=ahorro][data-ui=minimal] .panel, html[data-perf=ahorro][data-ui=minimal] .nova-head { backdrop-filter:none; -webkit-backdrop-filter:none; }

@@ -3,7 +3,7 @@
 const { shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
-const FILE = path.join(__dirname, '..', 'contacts.json'); // { "contacto": "NUMERO_E164_EJEMPLO" } (prefijo internacional, sin +)
+const FILE = path.join(__dirname, '..', 'contacts.json'); // { "mama": "34600111222" } (prefijo internacional, sin +)
 const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').replace(/^(?:mi|mis|el|la)\s+/, '').trim();
 
 function loadContacts() {

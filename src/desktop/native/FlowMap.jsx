@@ -1,18 +1,51 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { nv } from './useNative.js';
+import { nv, onNv } from './useNative.js';
 import { usePrefs } from '../prefs.js';
 import './flow.css';
 
-// Mapa de flujo 3D de Nova (estilo grafo de Obsidian): nodos = módulos, servicios, carpetas, archivos y aplicaciones;
-// líneas = cómo se conectan. Sin dependencias: motor de fuerzas 3D y proyección en canvas.
-const COLORS = { core: '#ffd36d', module: '#6fe3ff', service: '#c084fc', tool: '#6dffb0', folder: '#ffa66d', file: '#9db4d6', app: '#ff7ab8' };
-const KIND_LABEL = { core: 'Núcleo', module: 'Módulos', service: 'Servicios', tool: 'Herramientas', folder: 'Carpetas', file: 'Archivos', app: 'Aplicaciones' };
-const KIND_ONE = { core: 'Núcleo', module: 'Módulo', service: 'Servicio externo', tool: 'Herramientas del agente', folder: 'Carpeta', file: 'Archivo', app: 'Aplicación' };
+// Mapa holográfico 3D de Nova: nodos = módulos, servicios, carpetas, archivos y aplicaciones;
+// líneas = cómo se conectan. Anillos orbitales y un pulso de luz muestran cada acción del agente.
+// Sin dependencias: motor de fuerzas 3D y proyección en canvas.
+const COLORS = { core: '#ffd36d', hub: '#ffb86b', module: '#6fe3ff', service: '#c084fc', tool: '#6dffb0', folder: '#ffa66d', file: '#9db4d6', app: '#ff7ab8' };
+const KIND_LABEL = { core: 'Núcleo', hub: 'Carpetas', module: 'Módulos', service: 'Servicios', tool: 'Herramientas', folder: 'Carpetas', file: 'Archivos', app: 'Aplicaciones' };
+const KIND_ONE = { core: 'Núcleo', hub: 'Grupo de carpetas', module: 'Módulo', service: 'Servicio externo', tool: 'Herramientas del agente', folder: 'Carpeta', file: 'Archivo', app: 'Aplicación' };
 const STATUS = { on: 'Activo', off: 'Inactivo', unknown: 'Sin datos' };
-const BASE_R = { core: 11, module: 7, service: 6.5, tool: 5.5, folder: 5, file: 4, app: 5 };
+const BASE_R = { core: 11, hub: 8, module: 7, service: 6.5, tool: 5.5, folder: 5, file: 4, app: 5 };
+const ACTION_LABEL = { open_folder: 'Abriendo carpeta', find: 'Buscando archivos', reveal: 'Mostrando archivo', read: 'Leyendo archivo', mkdir: 'Creando carpeta', trash: 'Moviendo a la Papelera', open: 'Abriendo archivo' };
+const QUERY_LABEL = { query_start: 'CONSULTA EN CURSO', query_done: 'CONSULTA RESPONDIDA' };
+const QUERY_COLOR = { query_start: '#c084fc', query_done: '#6dffb0' };
+const isQuery = (action) => action === 'query_start' || action === 'query_done';
+const pathLabel = (g, id) => (id === 'nova' ? 'Núcleo de Nova' : id === 'pcctl' ? 'Control de PC' : nodeLabel(g, id));
+const queryIds = (g, d) => {
+  const byId = new Set((g.nodes || []).map((n) => n.id));
+  const ids = Array.isArray(d.ids) ? d.ids : [];
+  return ['nova', 'chat', ...ids].filter((id, i, a) => byId.has(id) && a.indexOf(id) === i);
+};
 
 const seed = (id) => { let h = 2166136261; for (let i = 0; i < id.length; i++) { h ^= id.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
 const startPos = (id) => { const u = seed(id + 'a'), v = seed(id + 'b'), w = seed(id + 'c'); const th = u * Math.PI * 2, ph = Math.acos(2 * v - 1), r = 90 + w * 130; return [r * Math.sin(ph) * Math.cos(th), r * Math.cos(ph), r * Math.sin(ph) * Math.sin(th)]; };
+const nodeLabel = (g, id) => (g.nodes.find((n) => n.id === id) || {}).label || id;
+
+function resolvePath(g, d) {
+  const nodes = g.nodes || [], byId = new Map(nodes.map((n) => [n.id, n]));
+  const p = String(d.path || '').toLowerCase(), f = String(d.folder || '').toLowerCase(), l = String(d.label || '').toLowerCase();
+  let target = p ? nodes.find((n) => n.path && String(n.path).toLowerCase() === p) : null;
+  if (!target && f) target = nodes.find((n) => n.path && String(n.path).toLowerCase().endsWith('\\' + f)) || nodes.find((n) => n.label.toLowerCase().includes(f));
+  if (!target && l) target = nodes.find((n) => n.label.toLowerCase() === l);
+  const anc = [], seen = new Set(); let cur = target;
+  while (cur && cur.id !== 'folders' && !seen.has(cur.id) && anc.length < 5) {
+    seen.add(cur.id);
+    const link = (g.links || []).find((x) => x.t === cur.id && x.s !== cur.id && byId.has(x.s));
+    if (!link) break;
+    anc.unshift(link.s); cur = byId.get(link.s);
+  }
+  const path = ['nova'];
+  if (byId.has('pcctl')) path.push('pcctl');
+  if (byId.has('folders')) path.push('folders');
+  for (const id of anc) if (byId.has(id) && !path.includes(id)) path.push(id);
+  if (target && !path.includes(target.id)) path.push(target.id);
+  return path.filter((id, i, a) => a.indexOf(id) === i);
+}
 
 function step(nodes, links, idx, alpha) {
   const n = nodes.length;
@@ -34,9 +67,11 @@ function step(nodes, links, idx, alpha) {
 export default function FlowMap() {
   const prefs = usePrefs();
   const [graph, setGraph] = useState(null), [err, setErr] = useState(''), [sel, setSel] = useState(null), [hov, setHov] = useState(null);
-  const [q, setQ] = useState(''), [kinds, setKinds] = useState(() => new Set(Object.keys(COLORS))), [auto, setAuto] = useState(true), [loading, setLoading] = useState(false);
+  const [q, setQ] = useState(''), [kinds, setKinds] = useState(() => new Set(Object.keys(COLORS))), [auto, setAuto] = useState(true), [loading, setLoading] = useState(false), [pulse, setPulse] = useState(null), [query, setQuery] = useState(null);
   const canvas = useRef(null), wrap = useRef(null), S = useRef({ nodes: [], links: [], idx: new Map(), yaw: 0.6, pitch: -0.35, zoom: 1.15, alpha: 1, ticks: 0, drag: null, proj: [], size: [800, 600], dpr: 1, last: 0, moved: false });
   const ui = useRef({ sel: null, hov: null, q: '', kinds, auto, motion: true }); ui.current = { sel, hov, q, kinds, auto, motion: prefs.nativeWidgets.animations !== false && !window.matchMedia('(prefers-reduced-motion: reduce)').matches };
+  const graphRef = useRef(null); graphRef.current = graph;
+  const pulseRef = useRef(null), pulseTimer = useRef(null), queryRef = useRef(null), queryTimer = useRef(null);
 
   const load = useCallback(async () => {
     setLoading(true); const r = await nv('flow-graph').catch((e) => ({ error: e.message })); setLoading(false);
@@ -49,6 +84,37 @@ export default function FlowMap() {
     if (!old.size || r.nodes.some((n) => !old.has(n.id))) { s.alpha = old.size ? 0.45 : 1; s.ticks = 0; }
   }, []);
   useEffect(() => { load(); const t = setInterval(() => { if (!document.hidden) load(); }, 20000); return () => clearInterval(t); }, [load]);
+  useEffect(() => {
+    const off = onNv('flow-action', (d) => {
+      const g = graphRef.current; if (!g || !d) return;
+      const q = isQuery(d.action);
+      const ids = q ? queryIds(g, d) : resolvePath(g, d); if (ids.length < 2) return;
+      const path = ids.map((id) => pathLabel(g, id));
+      if (q && d.action === 'query_start') {
+        queryRef.current = { ids, t0: performance.now(), color: QUERY_COLOR.query_start, loop: true };
+        setQuery({ label: QUERY_LABEL.query_start, path });
+        clearTimeout(queryTimer.current);
+        queryTimer.current = setTimeout(() => { queryRef.current = null; setQuery(null); S.current.dirty = true; }, 120000);
+        S.current.dirty = true;
+        return;
+      }
+      if (q && d.action === 'query_done') {
+        clearTimeout(queryTimer.current); queryRef.current = null; setQuery(null);
+        pulseRef.current = { ids, t0: performance.now(), color: QUERY_COLOR.query_done };
+        setPulse({ label: QUERY_LABEL.query_done, path, kind: 'query' });
+        S.current.dirty = true;
+        clearTimeout(pulseTimer.current);
+        pulseTimer.current = setTimeout(() => { pulseRef.current = null; setPulse(null); S.current.dirty = true; }, 3600);
+        return;
+      }
+      pulseRef.current = { ids, t0: performance.now(), color: '#6fe3ff' };
+      setPulse({ label: ACTION_LABEL[d.action] || 'Acción de Nova', path, kind: 'action' });
+      S.current.dirty = true;
+      clearTimeout(pulseTimer.current);
+      pulseTimer.current = setTimeout(() => { pulseRef.current = null; setPulse(null); S.current.dirty = true; }, 3600);
+    });
+    return () => { off(); clearTimeout(pulseTimer.current); clearTimeout(queryTimer.current); };
+  }, []);
 
   const visible = useMemo(() => (graph ? graph.nodes.filter((n) => kinds.has(n.kind) && (!q || n.label.toLowerCase().includes(q.toLowerCase()))) : []), [graph, kinds, q]);
   const byId = useMemo(() => new Map((graph ? graph.nodes : []).map((n) => [n.id, n])), [graph]);
@@ -63,12 +129,30 @@ export default function FlowMap() {
     resize(); const ro = new ResizeObserver(resize); ro.observe(box);
     const frame = (t) => {
       if (!alive) return; raf = requestAnimationFrame(frame);
-      if (document.hidden) return; const s = S.current, u = ui.current, settled = s.alpha < 0.02, idle = settled && !s.drag && !(u.auto && u.motion);
+      if (document.hidden) return; const s = S.current, u = ui.current;
+      const pulses = [queryRef.current, pulseRef.current].filter(Boolean), pulseActive = pulses.length > 0;
+      const settled = s.alpha < 0.02, idle = settled && !s.drag && !(u.auto && u.motion) && !pulseActive;
       if (t - s.last < (s.drag ? 16 : 33)) return; if (idle && !u.motion && !s.dirty) return; s.last = t; s.dirty = false;
       for (let k = 0; k < 3 && s.alpha >= 0.02; k++) { step(s.nodes, s.links, s.idx, s.alpha); s.alpha *= 0.992; s.ticks++; }
       if (u.auto && u.motion && !s.drag && !u.sel) s.yaw += 0.0035;
       const [W, H] = s.size, cx = W / 2, cy = H / 2, D = 560, cyw = Math.cos(s.yaw), syw = Math.sin(s.yaw), cp = Math.cos(s.pitch), sp = Math.sin(s.pitch);
       ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+      for (let i = 0; i < 150; i++) {
+        const sx = seed('sx' + i) * W, sy = seed('sy' + i) * H, b = seed('sb' + i);
+        const tw = u.motion ? 0.65 + 0.35 * Math.sin(t * 0.0012 + i) : 1;
+        const dx = u.auto && u.motion ? (t * 0.003 * (0.3 + b)) % W : 0;
+        ctx.globalAlpha = (0.16 + b * 0.5) * tw; ctx.fillStyle = b > 0.86 ? '#bff3ff' : '#8fa8d8';
+        ctx.fillRect((sx + dx) % W, sy, b > 0.97 ? 2 : 1, b > 0.97 ? 2 : 1);
+      }
+      ctx.globalAlpha = 1;
+      const glow = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(W, H) * 0.55);
+      glow.addColorStop(0, 'rgba(86,42,180,.24)'); glow.addColorStop(0.55, 'rgba(12,34,80,.12)'); glow.addColorStop(1, 'rgba(6,9,20,0)');
+      ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+      ctx.save(); ctx.translate(cx, cy); ctx.strokeStyle = '#6fe3ff'; ctx.lineWidth = 1;
+      for (let i = 1; i <= 3; i++) { const rr = (72 + i * 58) * s.zoom; ctx.globalAlpha = 0.13 - i * 0.022; ctx.beginPath(); ctx.ellipse(0, 0, rr, rr * (0.28 + Math.abs(Math.cos(s.pitch)) * 0.32), s.yaw * 0.35, 0, 6.283); ctx.stroke(); }
+      ctx.globalAlpha = 0.05;
+      for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283 + s.yaw * 0.35; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 72 * s.zoom, Math.sin(a) * 72 * s.zoom * 0.6); ctx.lineTo(Math.cos(a) * 246 * s.zoom, Math.sin(a) * 246 * s.zoom * 0.6); ctx.stroke(); }
+      ctx.restore();
       const pr = new Array(s.nodes.length);
       s.nodes.forEach((n, i) => { const x1 = n.x * cyw + n.z * syw, z1 = -n.x * syw + n.z * cyw, y1 = n.y * cp - z1 * sp, z2 = n.y * sp + z1 * cp, k = D / (D + z2 + 260); pr[i] = { x: cx + x1 * k * s.zoom, y: cy + y1 * k * s.zoom, k, z: z2, n }; });
       s.proj = pr;
@@ -83,14 +167,39 @@ export default function FlowMap() {
       // nodos, de atrás hacia delante
       const order = pr.slice().sort((p, q2) => q2.z - p.z);
       for (const p of order) {
-        const n = p.n; if (!vis(n)) continue; const isF = n.id === u.sel || n.id === u.hov, dim = hasFocus && !nr.has(n.id), rad = Math.max(2, n.r * p.k * s.zoom * 0.9);
-        ctx.globalAlpha = dim ? 0.15 : Math.max(0.45, Math.min(1, 0.55 + p.k * 0.45)); const c = COLORS[n.kind] || '#fff';
+        const n = p.n; if (!vis(n)) continue; const isF = n.id === u.sel || n.id === u.hov, onPath = pulseActive && pulses.some((p2) => p2.ids.includes(n.id)), dim = hasFocus && !nr.has(n.id) && !onPath, rad = Math.max(2, n.r * p.k * s.zoom * 0.9);
+        const c = COLORS[n.kind] || '#fff';
+        ctx.globalAlpha = dim ? 0.05 : 0.16; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(p.x, p.y, rad * 1.9, 0, 6.283); ctx.fill();
+        ctx.globalAlpha = dim ? 0.15 : Math.max(0.55, Math.min(1, 0.65 + p.k * 0.4));
         const g = ctx.createRadialGradient(p.x - rad * 0.35, p.y - rad * 0.35, rad * 0.1, p.x, p.y, rad); g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, c); g.addColorStop(1, c);
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, 6.283); ctx.fill();
+        ctx.fillStyle = g; ctx.shadowColor = c; ctx.shadowBlur = n.kind === 'core' ? 22 : 13; ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, 6.283); ctx.fill(); ctx.shadowBlur = 0;
         if (n.status === 'off') { ctx.globalAlpha *= 0.9; ctx.strokeStyle = '#ff5d7a'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(p.x, p.y, rad + 2.5, 0, 6.283); ctx.stroke(); }
+        if (onPath) { const pc = pulses.find((p2) => p2.ids.includes(n.id)).color || '#6fe3ff'; ctx.globalAlpha = 1; ctx.strokeStyle = pc; ctx.lineWidth = 2; ctx.shadowColor = pc; ctx.shadowBlur = 16; ctx.beginPath(); ctx.arc(p.x, p.y, rad + 5, 0, 6.283); ctx.stroke(); ctx.shadowBlur = 0; }
         if (isF) { ctx.globalAlpha = 1; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(p.x, p.y, rad + 4, 0, 6.283); ctx.stroke(); }
-        const showLabel = isF || (hasFocus ? nr.has(n.id) : (n.kind === 'core' || n.kind === 'module' || (p.k > 0.82 && s.zoom > 1.05) || s.zoom > 1.8));
-        if (showLabel) { ctx.globalAlpha = dim ? 0.2 : Math.min(1, 0.55 + p.k * 0.5); ctx.font = `${isF ? 600 : 500} ${Math.round(11 + p.k * 2)}px 'Segoe UI', sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = '#eaf4ff'; ctx.shadowColor = '#000'; ctx.shadowBlur = 4; ctx.fillText(n.label, p.x, p.y + rad + 13); ctx.shadowBlur = 0; }
+        const showLabel = isF || onPath || (hasFocus ? nr.has(n.id) : (n.kind === 'core' || n.kind === 'module' || (p.k > 0.82 && s.zoom > 1.05) || s.zoom > 1.8));
+        if (showLabel) { ctx.globalAlpha = dim ? 0.2 : Math.min(1, 0.6 + p.k * 0.4); ctx.font = `${isF || onPath ? 600 : 500} ${Math.round(11 + p.k * 2)}px 'Segoe UI', sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = onPath ? '#ffffff' : '#eaf4ff'; ctx.shadowColor = onPath ? '#c084fc' : '#000'; ctx.shadowBlur = onPath ? 10 : 4; ctx.fillText(n.label, p.x, p.y + rad + 13); ctx.shadowBlur = 0; }
+      }
+      if (pulseActive) {
+        ctx.globalCompositeOperation = 'lighter';
+        for (const pu of pulses) {
+          if (pu.ids.length < 2) continue;
+          const pts = pu.ids.map((id) => pr[s.idx.get(id)]).filter(Boolean);
+          if (pts.length < 2) continue;
+          const col = pu.color || '#6fe3ff', segs = pts.length - 1, span = pu.loop ? 4200 : 3000, raw = (t - pu.t0) / span;
+          const pos = pu.loop ? (raw % 1) * segs : Math.min(segs, raw * segs), si = Math.min(segs - 1, Math.floor(pos)), f = pos - si;
+          const a = pts[si], b = pts[si + 1], lx = a.x + (b.x - a.x) * f, ly = a.y + (b.y - a.y) * f;
+          for (let k = 0; k < segs; k++) {
+            const done = k < si ? 1 : (k === si ? f : 0); if (done <= 0) continue;
+            const u2 = pts[k], v2 = pts[k + 1];
+            ctx.globalAlpha = 0.9; ctx.strokeStyle = col; ctx.lineWidth = pu.loop ? 3.5 : 3; ctx.shadowColor = col; ctx.shadowBlur = 18;
+            ctx.beginPath(); ctx.moveTo(u2.x, u2.y); ctx.lineTo(u2.x + (v2.x - u2.x) * done, u2.y + (v2.y - u2.y) * done); ctx.stroke();
+          }
+          const halo = ctx.createRadialGradient(lx, ly, 0, lx, ly, 20); halo.addColorStop(0, '#ffffff'); halo.addColorStop(0.25, col); halo.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.globalAlpha = 1; ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(lx, ly, 20, 0, 6.283); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(lx, ly, 3.6, 0, 6.283); ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+        ctx.globalCompositeOperation = 'source-over';
       }
       ctx.globalAlpha = 1;
     };
@@ -111,7 +220,7 @@ export default function FlowMap() {
 
   return <>
     <header className="nvf-top">
-      <h1>MAPA DE NOVA</h1>
+      <h1>CONSTELACIÓN NOVA</h1>
       <input type="search" placeholder="Buscar en el mapa…" aria-label="Buscar en el mapa" value={q} onChange={(e) => setQ(e.target.value)} />
       {Object.keys(COLORS).map((k) => <button key={k} type="button" className="nvf-chip" style={{ '--c': COLORS[k] }} aria-pressed={kinds.has(k)} onClick={() => toggleKind(k)}><i />{KIND_LABEL[k]}{graph && graph.counts[k] ? ` ${graph.counts[k]}` : ''}</button>)}
       <span className="nvf-spacer" />
@@ -124,7 +233,9 @@ export default function FlowMap() {
       <canvas ref={canvas} role="img" aria-label="Mapa 3D de cómo se conecta Nova con sus módulos, carpetas y aplicaciones. Usa la lista de la izquierda para navegarlo con teclado." onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={() => { if (!S.current.drag) setHov(null); }} onWheel={wheel} onDoubleClick={reset} />
       {!graph && !err && <div className="nvf-empty">Leyendo el estado de Nova…</div>}
       {err && <div className="nvf-empty">{err}</div>}
-      <div className="nvf-hint">Arrastra para girar · rueda para acercar · clic en un nodo para ver sus conexiones · doble clic para restablecer</div>
+      {query && <div className="nvf-query" aria-live="polite"><i /><b>{query.label}</b><span>{query.path.join('  →  ')}</span></div>}
+      {pulse && <div className="nvf-pulse" data-kind={pulse.kind} aria-live="polite"><i /><b>{pulse.label}</b><span>{pulse.path.join('  →  ')}</span></div>}
+      <div className="nvf-hint">Constelación de Nova · arrastra para girar · rueda para acercar · clic en un nodo para ver sus conexiones</div>
     </div>
     <aside className="nvf-side" aria-live="polite">
       {shown ? <>

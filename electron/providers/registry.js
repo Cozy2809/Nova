@@ -1,1 +1,2 @@
-module.exports = { ollama: require('./ollama') };
+﻿module.exports = { ollama: require('./ollama'), gemini: require('./gemini') };
+

@@ -15,13 +15,27 @@ function createFsGuard({ getRoots }) {
   function safe(p, { mustExist = false } = {}) {
     if (typeof p !== 'string' || !p.trim() || p.includes('\0')) throw new AgentError(ERR.NOT_ALLOWED_PATH, 'Ruta no válida');
     const rp = path.resolve(p);
-    if (!roots().some((r) => inside(rp, r))) throw new AgentError(ERR.NOT_ALLOWED_PATH, 'Ruta fuera de tus carpetas personales: ' + rp);
-    let exists = false;
-    try { exists = fs.existsSync(rp); } catch {}
-    if (exists) {
-      let real; try { real = fs.realpathSync(rp); } catch { throw new AgentError(ERR.NOT_ALLOWED_PATH, 'No se puede resolver la ruta'); }
-      if (!roots().some((r) => { let rr = r; try { rr = fs.realpathSync(r); } catch {} return inside(real, r) || inside(real, rr); })) throw new AgentError(ERR.NOT_ALLOWED_PATH, 'El destino real de la ruta está fuera de tus carpetas personales');
-    } else if (mustExist) throw new AgentError(ERR.NOT_ALLOWED_PATH, 'No existe: ' + rp);
+    const allowedRoots = roots();
+    if (!allowedRoots.some((r) => inside(rp, r))) throw new AgentError(ERR.NOT_ALLOWED_PATH, 'Ruta fuera de tus carpetas personales: ' + rp);
+    let ancestor = rp, real;
+    while (true) {
+      let exists = false;
+      try {
+        fs.lstatSync(ancestor);
+        exists = true;
+      } catch (e) {
+        if (e.code !== 'ENOENT' && e.code !== 'ENOTDIR') throw new AgentError(ERR.NOT_ALLOWED_PATH, 'No se puede resolver la ruta');
+      }
+      if (exists) {
+        try { real = fs.realpathSync(ancestor); } catch { throw new AgentError(ERR.NOT_ALLOWED_PATH, 'No se puede resolver la ruta'); }
+        break;
+      }
+      const parent = path.dirname(ancestor);
+      if (parent === ancestor) throw new AgentError(ERR.NOT_ALLOWED_PATH, 'No se puede resolver la ruta');
+      ancestor = parent;
+    }
+    if (ancestor !== rp && mustExist) throw new AgentError(ERR.NOT_ALLOWED_PATH, 'No existe: ' + rp);
+    if (!allowedRoots.some((r) => { let rr = r; try { rr = fs.realpathSync(r); } catch {} return inside(real, r) || inside(real, rr); })) throw new AgentError(ERR.NOT_ALLOWED_PATH, 'El destino real de la ruta está fuera de tus carpetas personales');
     return rp;
   }
   const isRoot = (p) => roots().some((r) => eq(r, p));

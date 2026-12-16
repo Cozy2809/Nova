@@ -1,7 +1,7 @@
-/* Mapa de flujo 3D de Nova */
-.nv-flowroot { background: radial-gradient(ellipse at 50% 40%, #0d1630 0%, #060914 70%) !important; color: #eaf4ff; display: grid; grid-template-columns: 240px 1fr 300px; grid-template-rows: auto 1fr; height: 100vh; width: 100vw; overflow: hidden; font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; }
-.nvf-top { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid rgba(190,220,255,.14); background: rgba(8,14,30,.7); }
-.nvf-top h1 { margin: 0 8px 0 0; font-size: 12px; letter-spacing: .2em; font-weight: 800; }
+/* Mapa holográfico 3D de Nova */
+.nv-flowroot { background: radial-gradient(ellipse at 50% 40%, #2a1050 0%, #0a1436 40%, #04060f 80%) !important; color: #eaf4ff; display: grid; grid-template-columns: 240px 1fr 300px; grid-template-rows: auto 1fr; height: 100vh; width: 100vw; overflow: hidden; font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; }
+.nvf-top { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid rgba(192,132,252,.28); background: linear-gradient(90deg, rgba(10,18,40,.92), rgba(24,10,48,.82)); box-shadow: 0 6px 30px rgba(86,42,180,.18); }
+.nvf-top h1 { margin: 0 10px 0 0; font-size: 12px; letter-spacing: .3em; font-weight: 800; color: #d9b8ff; text-shadow: 0 0 14px rgba(192,132,252,.7); }
 .nvf-top input[type="search"] { height: 30px; min-width: 180px; padding: 0 12px; border-radius: 99px; border: 1px solid rgba(190,220,255,.2); background: rgba(255,255,255,.06); color: inherit; font: inherit; font-size: 12px; }
 .nvf-chip, .nvf-btn { height: 28px; padding: 0 11px; border-radius: 99px; border: 1px solid rgba(190,220,255,.2); background: transparent; color: inherit; font: inherit; font-size: 11.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .nvf-chip i { width: 9px; height: 9px; border-radius: 99px; background: var(--c); box-shadow: 0 0 8px var(--c); }
@@ -9,11 +9,29 @@
 .nvf-spacer { flex: 1; }
 .nvf-list { grid-row: 2; overflow: auto; padding: 8px; border-right: 1px solid rgba(190,220,255,.1); scrollbar-width: thin; display: grid; align-content: start; gap: 2px; }
 .nvf-list button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 6px 8px; border: 0; border-radius: 9px; background: transparent; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
-.nvf-list button:hover, .nvf-list button[aria-current="true"] { background: rgba(255,255,255,.09); }
+.nvf-list button:hover { background: rgba(255,255,255,.09); }
+.nvf-list button[aria-current="true"] { background: rgba(192,132,252,.16); box-shadow: inset 0 0 14px rgba(192,132,252,.14); }
 .nvf-list i { flex: none; width: 9px; height: 9px; border-radius: 99px; background: var(--c); } .nvf-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nvf-stage { grid-row: 2; position: relative; min-width: 0; min-height: 0; }
+.nvf-stage { grid-row: 2; position: relative; min-width: 0; min-height: 0; background: radial-gradient(ellipse at 22% 78%, rgba(42,210,255,.10), transparent 42%), radial-gradient(ellipse at 78% 22%, rgba(192,132,252,.12), transparent 46%); }
+.nvf-stage::before, .nvf-stage::after { content: ''; position: absolute; width: 28px; height: 28px; pointer-events: none; z-index: 2; }
+.nvf-stage::before { top: 10px; left: 10px; border-top: 1px solid rgba(111,227,255,.5); border-left: 1px solid rgba(111,227,255,.5); }
+.nvf-stage::after { right: 10px; bottom: 10px; border-right: 1px solid rgba(192,132,252,.5); border-bottom: 1px solid rgba(192,132,252,.5); }
 .nvf-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; } .nvf-stage canvas:active { cursor: grabbing; }
 .nvf-hint { position: absolute; left: 12px; bottom: 10px; font-size: 11px; color: rgba(224,238,255,.6); pointer-events: none; }
+.nvf-pulse, .nvf-query { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: calc(100% - 28px); padding: 8px 14px; border-radius: 99px; backdrop-filter: blur(10px); pointer-events: none; font-size: 11.5px; white-space: nowrap; }
+.nvf-pulse { top: 14px; border: 1px solid rgba(111,227,255,.45); background: rgba(6,18,38,.86); box-shadow: 0 0 24px rgba(46,123,255,.25), inset 0 0 18px rgba(111,227,255,.08); }
+.nvf-pulse[data-kind="query"] { border-color: rgba(109,255,176,.5); box-shadow: 0 0 24px rgba(109,255,176,.22), inset 0 0 18px rgba(109,255,176,.08); }
+.nvf-query { top: 52px; border: 1px solid rgba(192,132,252,.55); background: rgba(22,8,44,.88); box-shadow: 0 0 26px rgba(192,132,252,.3), inset 0 0 18px rgba(192,132,252,.1); color: #eadcff; }
+.nvf-query i { flex: none; width: 8px; height: 8px; border-radius: 99px; background: #c084fc; box-shadow: 0 0 14px #c084fc; animation: nvf-blink 1.1s ease-in-out infinite; }
+.nvf-query b { color: #d9b8ff; font-weight: 800; letter-spacing: .16em; }
+.nvf-query span { color: #eaf4ff; overflow: hidden; text-overflow: ellipsis; }
+.nvf-pulse i { flex: none; width: 8px; height: 8px; border-radius: 99px; background: #6fe3ff; box-shadow: 0 0 12px #6fe3ff; animation: nvf-blink 1s ease-in-out infinite; }
+.nvf-pulse[data-kind="query"] i { background: #6dffb0; box-shadow: 0 0 12px #6dffb0; }
+.nvf-pulse b { color: #9df1ff; font-weight: 700; letter-spacing: .04em; }
+.nvf-pulse[data-kind="query"] b { color: #b9ffd7; }
+.nvf-pulse span { color: #eaf4ff; overflow: hidden; text-overflow: ellipsis; }
+@keyframes nvf-blink { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .nvf-pulse i, .nvf-query i { animation: none; } }
 .nvf-empty { position: absolute; inset: 0; display: grid; place-items: center; color: rgba(224,238,255,.7); font-size: 13px; pointer-events: none; }
 .nvf-side { grid-row: 2; overflow: auto; padding: 14px; border-left: 1px solid rgba(190,220,255,.1); display: grid; align-content: start; gap: 10px; font-size: 12px; scrollbar-width: thin; }
 .nvf-side h2 { margin: 0; font-size: 15px; } .nvf-side p { margin: 0; color: rgba(224,238,255,.78); line-height: 1.45; }

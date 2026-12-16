@@ -6,6 +6,7 @@ const G = require('./geometry');
 const bus = require('./noticeBus');
 const { circlePng } = require('./badge');
 const { jumpTasks } = require('./cli');
+const { isTrustedFileUrl } = require('../../trustedPage');
 
 const DOCK_H = 76, BAR_H = 50;
 const HOTKEY = 'CommandOrControl+Alt+N';
@@ -31,9 +32,21 @@ function createShellManager({ electron, store, notices, watch, getCore, getMain,
   const admin = (e) => own(e) && (e.sender === main()?.webContents || e.sender === panel?.webContents);
 
   // ---------- Ventanas ----------
+  const allowedUrl = (target) => {
+    try {
+      const u = new URL(String(target));
+      if (isDev) return u.origin === 'http://localhost:5173' && u.pathname === '/widgets.html' && !u.username && !u.password;
+      return isTrustedFileUrl(u.href, [path.join(appPath, 'dist', 'widgets.html')]);
+    } catch { return false; }
+  };
+  const harden = (win) => {
+    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    for (const event of ['will-navigate', 'will-redirect']) win.webContents.on(event, (e, url) => { if (!allowedUrl(url)) e.preventDefault(); });
+  };
   const webPrefs = () => ({ preload: path.join(__dirname, '..', '..', 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: true });
   const common = () => ({ frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false, skipTaskbar: true, show: false, fullscreenable: false, webPreferences: webPrefs() });
   const load = (win, mode, extra = {}) => {
+    harden(win);
     const q = new URLSearchParams({ mode, ...extra }).toString();
     if (isDev) win.loadURL('http://localhost:5173/widgets.html?' + q); else win.loadFile(path.join(appPath, 'dist', 'widgets.html'), { query: { mode, ...extra } });
   };
@@ -216,7 +229,7 @@ function createShellManager({ electron, store, notices, watch, getCore, getMain,
   function openFlow() {
     if (alive(flow)) { if (flow.isMinimized()) flow.restore(); flow.show(); flow.focus(); return flow; }
     flow = new BrowserWindow({ width: 1180, height: 780, minWidth: 720, minHeight: 480, title: 'Mapa de Nova', backgroundColor: '#060914', autoHideMenuBar: true, show: false, webPreferences: webPrefs() });
-    try { flow.setMenuBarVisibility(false); flow.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); } catch {}
+    try { flow.setMenuBarVisibility(false); } catch {}
     flow.once('ready-to-show', () => { if (alive(flow)) flow.show(); });
     flow.on('closed', () => { flow = null; });
     load(flow, 'flow');

@@ -14,17 +14,17 @@ La app móvil que acompaña al proyecto es una interfaz web para conectarse al N
 
 ## Requisitos
 
-- Windows 10/11 de 64 bits. Para crear el instalador desde el código fuente se necesitan Node.js 20 o posterior, Git y Ollama. **Node.js** es el programa que permite ejecutar las herramientas con las que se prepara Nova; no hace falta aprender a programar para instalarlo. El instalador de Nova incluye la aplicación, pero Ollama y un modelo de IA se instalan por separado.
-- Ollama y un modelo disponible. Nova intenta iniciar Ollama al abrirse y puede descargar modelos desde **Ajustes → IA**. `qwen2.5:1.5b` es el modelo inicial ligero; puedes elegir otros perfiles.
+- Windows 10/11 de 64 bits. Para preparar Nova desde el código fuente se necesitan Node.js 22 o posterior y Ollama. Git es opcional si descargas el ZIP en lugar de clonar el repositorio. **Node.js** permite ejecutar las herramientas que preparan Nova; no hace falta aprender a programar para usarla.
+- Ollama y un modelo disponible. Nova usa Ollama para responder; puedes descargar `qwen3:4b` con `ollama pull qwen3:4b` o elegir otro modelo desde **Ajustes → IA**.
 - Python 3.10 o posterior y los paquetes de `requirements.txt` si quieres usar las funciones de voz.
 - En Windows, Visual Studio Build Tools con herramientas de C++ puede ser necesario para compilar dependencias nativas durante la instalación. En Linux se requieren, entre otras, `build-essential`, `python3-dev`, `libportaudio2` y `libsndfile1`; varias funciones de integración descritas aquí son específicas de Windows y no se han verificado en Linux.
 
 ## Instalación y primer inicio
 
-### Preparar el instalador en Windows
+### Preparar y abrir Nova en Windows
 
 1. **Descarga el código de Nova.** En [el repositorio de Nova en GitHub](https://github.com/Cozy2809/Nova), pulsa **Code → Download ZIP**. Cuando termine la descarga, haz clic derecho en el ZIP, elige **Extraer todo** y guarda la carpeta en un lugar fácil de encontrar, como `Descargas\Nova`.
-2. **Instala los programas necesarios.** Node.js ejecuta las herramientas que preparan Nova; Git ayuda a obtener componentes; Ollama ejecuta el modelo de inteligencia artificial en tu PC, al que Nova se conecta para responder en el chat.
+2. **Instala los programas necesarios.** Node.js ejecuta las herramientas que preparan Nova. Ollama ejecuta el modelo de inteligencia artificial en tu PC. Git solo hace falta si clonas el repositorio en lugar de descargar el ZIP.
 
    **Opción sencilla: winget.** Abre PowerShell desde el menú **Inicio** de Windows y ejecuta estos comandos:
 
@@ -111,11 +111,10 @@ La app móvil que acompaña al proyecto es una interfaz web para conectarse al N
    ```powershell
    node --version
    npm --version
-   git --version
    ollama --version
    ```
 
-   Cada comando debe mostrar una versión. Node.js debe ser la versión 20 o posterior. Si alguno no se reconoce, vuelve a abrir PowerShell; si sigue sin funcionar, repite la instalación de ese programa.
+   Cada comando debe mostrar una versión. Node.js debe ser la versión 22 o posterior; Ollama se necesita para usar el chat. Si instalaste Git, puedes comprobarlo con `git --version`. Si Node.js o Ollama no se reconocen, vuelve a abrir PowerShell; si siguen sin funcionar, repite su instalación.
 4. **Abre PowerShell en la carpeta de Nova.** En el Explorador de archivos, abre la carpeta extraída en el paso 1. Haz clic derecho en un espacio vacío y selecciona **Abrir en Terminal**. La ruta que muestra la ventana debe terminar en la carpeta que contiene `setup.ps1`. Los siguientes comandos se escriben en esa ventana, no en el navegador.
 5. **Prepara e instala Nova.** Ejecuta cada línea en PowerShell:
 
@@ -124,7 +123,7 @@ La app móvil que acompaña al proyecto es una interfaz web para conectarse al N
    .\setup.ps1
    ```
 
-   La primera orden solo permite ejecutar el script en esta ventana de PowerShell; no cambia la política de forma permanente. Si winget está disponible, `setup.ps1` puede instalar los programas que falten. El script instala las dependencias de Nova, descarga `qwen2.5:1.5b` solo si Ollama no tiene modelos, genera el instalador y lo abre. El instalador crea accesos directos en el escritorio y el menú Inicio. Las descargas pueden tardar; mantén el PC conectado a Internet. Para instalar una versión ya preparada, usa el archivo `Nova Setup.exe` que te haya proporcionado quien distribuye Nova; no necesitas Node.js, Git ni el código fuente para usar esa versión. También puedes generar el instalador manualmente con `npm install` y `npm run dist`; el archivo `.exe` queda en `release`.
+   La primera orden solo permite ejecutar el script en esta ventana de PowerShell; no cambia la política de forma permanente. `setup.ps1` instala las dependencias exactas del archivo `package-lock.json` y abre Nova. No instala programas del sistema ni descarga modelos automáticamente. El postinstall recompila `better-sqlite3` para Electron usando los paquetes locales de npm; no clona repositorios ni usa Git por SSH. Si todavía no tienes un modelo, ejecuta `ollama pull qwen3:4b` en otra ventana de PowerShell.
 
 Para desarrollo, crea `.env` desde `.env.example` y ejecuta `npm run dev`. La instalación de npm recompila `better-sqlite3` para la versión interna de Electron. Si quieres que Nova escuche y hable, instala las dependencias de voz en un entorno virtual:
 
@@ -157,6 +156,6 @@ No publiques `.env`, claves ni archivos personales. La memoria y las preferencia
 - Si el teléfono no conecta, deja Nova abierta, revisa el estado del panel **MÓVIL** y la conexión Tailscale. El micrófono del navegador requiere HTTPS.
 - La disponibilidad de algunas integraciones depende de Windows y de servicios externos configurados por cada usuario. Esta guía describe el proyecto y sus controles, pero no certifica esos servicios en cada equipo.
 
-## Documentación técnica
+## Desarrollo
 
-Para desarrollo e implementación, consulta [el contrato del agente](docs/CONTRATO-NOVA-AGENT.md), [la integración de Nova Agent](docs/NOVA_AGENT_INTEGRATION.md), [la preparación para Android](docs/NOVA_ANDROID.md) y [la auditoría técnica](docs/NOVA_AUDITORIA_Y_PLAN.md). Las guías de instalación de versiones anteriores se conservan, claramente marcadas como históricas, en [el archivo de actualizaciones](docs/historico/actualizaciones/ARCHIVO.md); no son instrucciones para instalar la versión actual.
+Para compilar la interfaz ejecuta `npm run build`. Para abrir la aplicación con la interfaz compilada, ejecuta `npm run electron`. Las funciones de voz son opcionales y requieren Python 3.10 o posterior y los paquetes de `requirements.txt`.

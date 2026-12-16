@@ -11,7 +11,7 @@ const DEFAULTS = require('../src/desktop/prefs.defaults.json');
 function world() {
   const wins = []; const sent = [];
   class Win extends EventEmitter {
-    constructor(o) { super(); this.o = o; this.b = { x: o.x, y: o.y, width: o.width, height: o.height }; this.vis = false; this.destroyed = false; this.webContents = Object.assign(new EventEmitter(), { send: (ch, d) => sent.push([ch, d]), once() {}, getURL: () => 'x' }); wins.push(this); }
+    constructor(o) { super(); this.o = o; this.b = { x: o.x, y: o.y, width: o.width, height: o.height }; this.vis = false; this.destroyed = false; this.webContents = Object.assign(new EventEmitter(), { send: (ch, d) => sent.push([ch, d]), once() {}, getURL: () => 'x', setWindowOpenHandler() {} }); wins.push(this); }
     isDestroyed() { return this.destroyed; } isVisible() { return this.vis; } showInactive() { this.vis = true; } show() { this.vis = true; } hide() { this.vis = false; } destroy() { this.destroyed = true; this.emit('closed'); }
     setAlwaysOnTop() {} setIgnoreMouseEvents() {} getBounds() { return this.b; } setBounds(b) { this.b = { ...b }; } loadURL() {} loadFile() {} moveTop() { this.top = true; } focus() {} isFocused() { return false; } setOverlayIcon() {}
     static fromWebContents() { return null; } static getAllWindows() { return wins.filter((w) => !w.destroyed); }

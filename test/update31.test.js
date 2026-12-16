@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createMediaCache, normalizeMedia } = require('../electron/desktop/mediaCache');
 const cloud = require('../electron/desktop/cloudModel');
-const { buildGraph } = require('../electron/desktop/flowGraph');
+const { buildGraph, queryPath } = require('../electron/desktop/flowGraph');
 const { parseCommand } = require('../electron/desktop/shell/cli');
 
 test('multimedia: consultas simultáneas comparten una sola ejecución y se reutiliza el resultado', async () => {
@@ -51,18 +51,34 @@ test('nube: ollama se invoca con argumentos fijos', async () => {
 
 test('mapa: construye nodos y conexiones sin datos sensibles', () => {
   const fs = { existsSync: () => true, readdirSync: () => ['nova.db', 'nova-notices.json', '.env', 'otro.txt'] };
-  const g = buildGraph({ fs, appRoot: 'C:\\Users\\TestUser\\Nova', userData: 'C:\\Users\\TestUser\\AppData\\Roaming\\jarvis-clone', roots: ['C:\\Users\\TestUser\\Documents', 'c:\\users\\TestUser\\documents'], places: [{ id: 'desktop', label: 'Escritorio', path: 'C:\\Users\\TestUser\\Desktop' }],
-    tools: ['fs.read', 'fs.write', 'system.windows', 'apps.launch'], env: { braveKey: true, ntfyTopic: false, pcControl: true, model: 'qwen3:4b' }, ollama: { reachable: true, models: 2 }, cloud: { enabled: true },
+  const g = buildGraph({ fs, appRoot: 'C:\\Users\\a\\jarvis-clone', userData: 'C:\\Users\\a\\AppData\\Roaming\\jarvis-clone', roots: ['C:\\Users\\a\\Documents', 'c:\\users\\a\\documents'], places: [{ id: 'desktop', label: 'Escritorio', path: 'C:\\Users\\a\\Desktop' }],
+    tools: ['fs.read', 'fs.write', 'system.windows', 'apps.launch'], env: { braveKey: true, ntfyTopic: false, pcControl: true, model: 'qwen3:4b', provider: 'ollama' }, ollama: { reachable: true, models: 2 }, cloud: { enabled: true },
     prefs: { dock: { pins: [{ type: 'app', name: 'Bloc de notas', appId: 'x' }, { type: 'folder', name: 'Tesis', path: 'C:\\Tesis' }] } }, windows: [{ name: 'chrome' }, { name: 'Chrome' }, { name: 'code' }], shellActive: true, linerInstalled: true, linerPlaying: true });
   const ids = new Set(g.nodes.map((n) => n.id)); assert.equal(ids.size, g.nodes.length, 'ids únicos');
   for (const l of g.links) { assert.ok(ids.has(l.s) && ids.has(l.t), 'extremos existentes'); }
   assert.ok(ids.has('nova') && ids.has('ollama') && ids.has('inkling') && ids.has('liner') && ids.has('tool:fs') && ids.has('file:nova.db'));
   assert.ok(!g.nodes.some((n) => /\.env/.test(n.label) || /otro\.txt/.test(n.label)), 'solo archivos conocidos');
-  assert.equal(g.nodes.filter((n) => n.kind === 'folder' && n.label === 'Documents').length, 1, 'carpetas duplicadas se unen');
+  assert.equal(g.nodes.filter((n) => n.kind === 'folder' && n.label === 'Documentos').length, 1, 'carpetas duplicadas se unen');
+  assert.ok(ids.has('folders') && g.links.some((l) => l.s === 'pcctl' && l.t === 'folders'), 'grupo de carpetas conectado al control del PC');
   assert.equal(g.nodes.filter((n) => n.id.startsWith('app:win:')).length, 2, 'ventanas duplicadas por nombre se unen');
   assert.equal(g.nodes.find((n) => n.id === 'inkling').status, 'on'); assert.equal(g.nodes.find((n) => n.id === 'ntfy').status, 'off'); assert.equal(g.nodes.find((n) => n.id === 'brave').status, 'on');
   assert.ok(g.nodes.every((n) => typeof n.degree === 'number'));
   assert.ok(!JSON.stringify(g).includes('secret'));
 });
 test('mapa: funciona con datos mínimos', () => { const g = buildGraph({}); assert.ok(g.nodes.length >= 10); assert.equal(g.nodes.find((n) => n.id === 'liner'), undefined); });
+test('mapa: Gemini se muestra como proveedor activo', () => {
+  const g = buildGraph({ env: { model: 'qwen3:4b', provider: 'gemini' }, gemini: { configured: true, model: 'gemini-flash-latest' }, ollama: { reachable: true, models: 2 } });
+  assert.equal(g.nodes.find((n) => n.id === 'gemini').status, 'on');
+  assert.equal(g.nodes.find((n) => n.id === 'model').label, 'gemini-flash-latest');
+  assert.ok(g.links.some((l) => l.s === 'chat' && l.t === 'gemini' && l.flow));
+  assert.ok(!g.links.some((l) => l.s === 'chat' && l.t === 'ollama' && l.flow));
+});
+test('mapa: la ruta de consulta solo lleva nodos permitidos y ningún texto', () => {
+  assert.deepEqual(queryPath({}), ['nova', 'chat', 'memory', 'ollama', 'model']);
+  assert.deepEqual(queryPath({ provider: 'gemini' }), ['nova', 'chat', 'memory', 'gemini']);
+  assert.deepEqual(queryPath({ cloud: true, web: true, text: 'secreto' }), ['nova', 'chat', 'memory', 'inkling']);
+  assert.deepEqual(queryPath({ web: true }), ['nova', 'chat', 'search', 'brave', 'ollama', 'model']);
+  assert.deepEqual(queryPath({ local: true }), ['nova', 'chat', 'memory']);
+  assert.ok(!JSON.stringify(queryPath({ text: 'secreto', prompt: 'privado' })).match(/secreto|privado/));
+});
 test('línea de comandos: acepta --nova=flow y rechaza lo desconocido', () => { assert.equal(parseCommand(['x', '--nova=flow']), 'flow'); assert.equal(parseCommand(['--nova=rm']), null); });

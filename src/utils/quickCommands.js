@@ -74,6 +74,8 @@ function evaluateExpression(expr) {
 
 export function quickAnswer(text) {
   const t = norm(text); const now = new Date();
+  if (/^(hola|hey|buenas|buenos dias|buenas tardes|buenas noches)(\s+nova)?[!.\s]*$/.test(t) || /^(hola\s+)?(nova[,!\s]+)?(como estas|que tal|como vas|como te va|como andas)(\??)[!.\s]*$/.test(t) || /^(hola\s+nova|hey\s+nova)[,!\s]*(como estas|que tal)?[!.\s]*$/.test(t))
+    return 'Hola, Señor. Estoy aquí y lista para ayudarle.';
   if (/\b(que hora es|que horas son|dime la hora|la hora actual)\b/.test(t))
     return `Son las ${now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}, Señor.`;
   if (/(que dia es|que fecha|fecha de hoy|a que dia estamos|que dia estamos)/.test(t) && !/manana|ayer|pasado/.test(t))

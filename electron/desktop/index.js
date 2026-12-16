@@ -68,9 +68,11 @@ function init({ ipcMain, app, shell, getWin, mem, pcControl, execFile, BrowserWi
     let tools = []; try { tools = typeof core.registry.list === 'function' ? core.registry.list().map((t) => (typeof t === 'string' ? t : t && t.name)).filter(Boolean) : []; } catch {}
     let models = null, reachable = false; try { const st = await cloud.status(); reachable = st.reachable; } catch {}
     if (reachable) { try { const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 2000); const r = await fetch((process.env.OLLAMA_API_URL || 'http://localhost:11434').replace(/\/+$/, '') + '/api/tags', { signal: ac.signal }); clearTimeout(t); const j = await r.json(); models = (j.models || []).filter((m) => !/:cloud$/.test(m.name || '')).length; } catch {} }
+    const provider = String(s.provider || process.env.AI_PROVIDER || 'ollama');
     return {
       appRoot: app.getAppPath(), userData: app.getPath('userData'), roots, places: places(), tools,
-      env: { braveKey: !!process.env.BRAVE_SEARCH_API_KEY, ntfyTopic: !!(s.ntfyTopic || process.env.NTFY_TOPIC), pcControl: String(process.env.PC_CONTROL || 'on').toLowerCase() !== 'off', model: s.model || s.ollamaModel || process.env.OLLAMA_MODEL || '' },
+      env: { braveKey: !!process.env.BRAVE_SEARCH_API_KEY, ntfyTopic: !!(s.ntfyTopic || process.env.NTFY_TOPIC), pcControl: String(process.env.PC_CONTROL || 'on').toLowerCase() !== 'off', model: s.model || s.ollamaModel || process.env.OLLAMA_MODEL || '', provider },
+      gemini: { configured: !!String(s.geminiApiKey || process.env.GEMINI_API_KEY || '').trim(), model: String(s.geminiModel || process.env.GEMINI_MODEL || '').trim() },
       discordOn: s.discordPresence === 'true', mobileOn: true, ollama: { reachable, models },
     };
   };
